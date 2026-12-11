@@ -146,7 +146,7 @@ pulse.screen("Home");
 pulse.reset();                                               // on sign-out
 ```
 
-iOS and macOS (Swift package at [sdks/ios](sdks/ios), iOS 16+, no dependencies):
+iOS and macOS (Swift package at [sdks/ios](sdks/ios), iOS 16+, no dependencies; step-by-step guide in [docs/IOS_INTEGRATION.md](docs/IOS_INTEGRATION.md)):
 
 ```swift
 Pulse.configure(url: URL(string: "https://pulse.example.com")!, key: "pk_…")

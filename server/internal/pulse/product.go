@@ -424,6 +424,11 @@ const rawRange = ` e.project_id = $1
 	AND e.ts < (($3::date + 1)::timestamp AT TIME ZONE (SELECT timezone FROM projects WHERE id = $1))
 	AND ($4 = '' OR e.platform = $4)`
 
+// queryError is a mistake in the request, safe to show to the caller.
+type queryError string
+
+func (e queryError) Error() string { return string(e) }
+
 func productRoutes(mux *http.ServeMux, db *pgxpool.Pool, keys *keyring) {
 	cors := func(w http.ResponseWriter) {
 		w.Header().Set("Access-Control-Allow-Origin", "*") // the write key is the only credential
@@ -507,6 +512,11 @@ func productRoutes(mux *http.ServeMux, db *pgxpool.Pool, keys *keyring) {
 				return
 			}
 			data, err := fn(r, key, w)
+			var bad queryError
+			if errors.As(err, &bad) {
+				fail(rw, http.StatusBadRequest, bad.Error())
+				return
+			}
 			if err != nil {
 				slog.Warn("query failed", "path", r.URL.Path, "err", err)
 				fail(rw, http.StatusBadRequest, "query failed")
@@ -565,16 +575,55 @@ func productRoutes(mux *http.ServeMux, db *pgxpool.Pool, keys *keyring) {
 			FROM events e WHERE `+rawRange+` AND e.event = 'screen_view' AND e.properties ? 'screen' GROUP BY 1 ORDER BY 2 DESC LIMIT 25`,
 			k.Project, date(w.From), date(w.To), w.Platform)
 	})
+	// Recent raw events, newest first, for the dashboard's Events page and for checking an integration.
+	// q matches part of the event name; the names are found in event_days first so the large events table is
+	// only read through its name index.
 	read("/v1/events", func(r *http.Request, k Key, w productWindow) (any, error) {
 		q := r.URL.Query()
 		limit, err := strconv.Atoi(q.Get("limit"))
-		if err != nil || limit < 1 || limit > 500 {
-			limit = 100
+		if err != nil || limit < 1 || limit > 200 {
+			limit = 50
 		}
-		return rows(r.Context(), db, `SELECT e.ts, e.event, e.platform, e.app_version, e.distinct_id, e.session_id, e.properties
+		offset, err := strconv.Atoi(q.Get("offset"))
+		if err != nil || offset < 0 || offset > 5000 {
+			offset = 0
+		}
+		text := func(name string, max int) (string, error) {
+			v := strings.TrimSpace(q.Get(name))
+			if len([]rune(v)) > max {
+				return "", fmt.Errorf("%s is longer than %d characters", name, max)
+			}
+			return v, nil
+		}
+		var f struct{ search, event, user, version, prop, value string }
+		for _, x := range []struct {
+			dst  *string
+			name string
+			max  int
+		}{{&f.search, "q", 64}, {&f.event, "event", 64}, {&f.user, "user_id", 128},
+			{&f.version, "app_version", 64}, {&f.prop, "prop", 64}, {&f.value, "value", 200}} {
+			if *x.dst, err = text(x.name, x.max); err != nil {
+				return nil, queryError(err.Error())
+			}
+		}
+		out, err := rows(r.Context(), db, `SELECT e.ts, e.event, e.platform, e.app_version, e.country, e.distinct_id,
+				e.user_id, e.session_id, e.properties
 			FROM events e WHERE `+rawRange+` AND ($5 = '' OR e.event = $5)
 			  AND ($6 = '' OR e.distinct_id = $6 OR e.user_id = $6)
-			ORDER BY e.ts DESC LIMIT $7`,
-			k.Project, date(w.From), date(w.To), w.Platform, q.Get("event"), q.Get("user_id"), limit)
+			  AND ($7 = '' OR e.app_version = $7)
+			  AND ($8 = '' OR CASE WHEN $9 = '' THEN e.properties ? $8 ELSE e.properties ->> $8 = $9 END)
+			  AND ($10 = '' OR e.event IN (SELECT d.event FROM event_days d WHERE d.project_id = $1
+			        AND d.day BETWEEN $2::date AND $3::date AND strpos(lower(d.event), lower($10)) > 0))
+			ORDER BY e.ts DESC LIMIT $11 OFFSET $12`,
+			k.Project, date(w.From), date(w.To), w.Platform, f.event, f.user, f.version, f.prop, f.value, f.search,
+			limit+1, offset)
+		if err != nil {
+			return nil, err
+		}
+		more := len(out) > limit
+		if more {
+			out = out[:limit]
+		}
+		return map[string]any{"rows": out, "has_more": more, "limit": limit, "offset": offset}, nil
 	})
 }

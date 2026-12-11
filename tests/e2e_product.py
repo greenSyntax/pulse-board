@@ -78,7 +78,7 @@ for m in ["active_users", "sessions", "sessions_per_user", "session_length", "cr
     check(m + " responds", call("GET", f"/v1/metrics/{m}?interval=week&breakdown=platform", "rk")[0], 200)
 check("bad breakdown", call("GET", "/v1/metrics/sessions?breakdown=channel", "rk")[0], 400)
 check("top screens", q("/v1/screens/top")["data"], [{"screen": "Home", "users": 1, "views": 1}])
-check("$identify stored", len(q("/v1/events?event=$identify&from=2026-01-01")["data"]) >= 2, True)
+check("$identify stored", len(q("/v1/events?event=$identify&from=2026-01-01")["data"]["rows"]) >= 2, True)
 check("backend key refused on /v1/batch", send([ev("x", "a")], "sk")[0], 403)
 check("read key cannot ingest", send([ev("x", "a")], "rk")[0], 401)
 check("empty body is 400", call("POST", "/v1/batch", "ios", None)[0], 400)

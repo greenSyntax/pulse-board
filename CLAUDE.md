@@ -9,7 +9,7 @@ for design and [docs/SDK_CONTRACT.md](docs/SDK_CONTRACT.md) for the client forma
   (batch validation, deletion), `ingest.go` + `query.go` (Ops), `auth.go` (keys, rate limits), `server.go` (routes).
 - `db/migrations/NNN_*.sql`: append-only once applied anywhere that matters. Nothing is deployed yet, so unreleased
   migrations (005, 006) may still be edited in place; after the first real deploy, add a new file instead.
-- `dashboard/src/`: `main.tsx` (tabs), `product.tsx`, `funnels.tsx`, `ops.tsx`, `Chart.tsx`, `ui.tsx`.
+- `dashboard/src/`: `main.tsx` (sidebar pages), `product.tsx`, `funnels.tsx`, `events.tsx`, `ops.tsx`, `Chart.tsx`, `ui.tsx`.
 - `sdks/{ios,web,node}`: client libraries. `tests/`: end-to-end Python tests.
 
 ## Commands

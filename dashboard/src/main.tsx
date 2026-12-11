@@ -1,22 +1,24 @@
 import { StrictMode, useCallback, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Activity, ChevronRight, Filter, KeyRound, LogOut, MousePointerClick, PanelLeftClose, PanelLeftOpen, Repeat, Server, TrendingUp,
+  Activity, ChevronRight, Filter, KeyRound, ListTree, LogOut, MousePointerClick, PanelLeftClose, PanelLeftOpen, Repeat, Server, TrendingUp,
   type LucideIcon,
 } from "lucide-react";
+import { Events } from "./events";
 import { Funnels } from "./funnels";
 import { Ops } from "./ops";
 import { Product, type View } from "./product";
 import "./fonts/fonts.css";
 import "./style.css";
 
-type Page = { name: "Growth" | "Engagement" | "Retention" | "Funnels" | "Ops"; icon: LucideIcon; about: string; group: string; refresh: string };
+type Page = { name: "Growth" | "Engagement" | "Retention" | "Funnels" | "Events" | "Ops"; icon: LucideIcon; about: string; group: string; refresh: string };
 
 const PAGES: Page[] = [
   { name: "Growth", icon: TrendingUp, about: "Active people, new people and where they come from", group: "Product", refresh: "Refreshes every 5 min" },
   { name: "Engagement", icon: MousePointerClick, about: "Sessions, screens and events", group: "Product", refresh: "Refreshes every 5 min" },
   { name: "Retention", icon: Repeat, about: "How many people come back after their first day", group: "Product", refresh: "Refreshes every 5 min" },
   { name: "Funnels", icon: Filter, about: "Where people drop off between steps", group: "Product", refresh: "Runs when you press Run" },
+  { name: "Events", icon: ListTree, about: "Search the raw events your apps send", group: "Product", refresh: "Updates when you search" },
   { name: "Ops", icon: Server, about: "API traffic, errors, latency and the database", group: "System", refresh: "Refreshes every minute" },
 ];
 
@@ -72,7 +74,7 @@ function Shell({ apiKey, signOut }: { apiKey: string; signOut: () => void }) {
             <ChevronRight size={14} aria-hidden />
             <span aria-current="page">{page.name}</span>
           </nav>
-          <span className="live">{page.name !== "Funnels" && <span className="live-dot" />}{page.refresh}</span>
+          <span className="live">{page.name !== "Funnels" && page.name !== "Events" && <span className="live-dot" />}{page.refresh}</span>
         </header>
         <main>
           <header className="page-head">
@@ -81,6 +83,7 @@ function Shell({ apiKey, signOut }: { apiKey: string; signOut: () => void }) {
           </header>
           {page.name === "Ops" ? <Ops apiKey={apiKey} signOut={signOut} />
             : page.name === "Funnels" ? <Funnels apiKey={apiKey} signOut={signOut} />
+            : page.name === "Events" ? <Events apiKey={apiKey} signOut={signOut} />
             : <Product view={page.name as View} apiKey={apiKey} signOut={signOut} />}
         </main>
       </div>
