@@ -1,5 +1,5 @@
-import { Flag, Hourglass, LogIn, Percent } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { ArrowDown, BarChart3, Filter, Flag, Hourglass, LogIn, Pencil, Percent, Plus, Trash2, X } from "lucide-react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Unauthorized } from "./api";
 import { Chart } from "./Chart";
 import { num, percent, Table, Tile } from "./ui";
@@ -27,6 +27,7 @@ const TEMPLATES: Def[] = [
     steps: [{ event: "app_opened" }, { event: "onboarding_completed" }, { event: "screen_view", filter: { key: "screen", value: "Home" } }, { event: "first_log" }],
   },
 ];
+const LETTERS = "ABCDEFGH";
 const WINDOWS = [{ h: 1, label: "1 hour" }, { h: 24, label: "24 hours" }, { h: 168, label: "7 days" }, { h: 720, label: "30 days" }];
 
 const duration = (s: number | null) => {
@@ -42,89 +43,91 @@ const shortDate = (iso: string) =>
 const longDate = (iso: string) =>
   new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(new Date(iso));
 
-export function Funnels({ apiKey, signOut }: { apiKey: string; signOut: () => void }) {
-  const [days, setDays] = useState(30);
-  const [platform, setPlatform] = useState("");
-  const [saved, setSaved] = useState<Def[]>([]);
-  const [names, setNames] = useState<string[]>([]);
-  const [draft, setDraft] = useState<Def>(TEMPLATES[1]);
+type Call = (path: string, init?: RequestInit) => Promise<any>;
+const cleanSteps = (steps: Step[]) => steps.map((s) => ({ event: s.event, ...(s.filter?.key ? { filter: s.filter } : {}) }));
+const stepsValid = (steps: Step[]) =>
+  steps.length >= 2 && steps.every((s) => /^[a-z][a-z0-9_]{0,63}$/.test(s.event) && (!s.filter || s.filter.key));
+
+/** Runs a funnel and keeps the result. Reruns when the definition's key, range or platform change. */
+function useFunnelRun(call: Call, def: Def, days: number, platform: string, auto: boolean) {
   const [result, setResult] = useState<Result>();
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
-
-  const call = useCallback(
-    async (path: string, init: RequestInit = {}) => {
-      const res = await fetch(`/v1/${path}`, { ...init, headers: { authorization: `Bearer ${apiKey}`, ...init.headers } });
-      if (res.status === 401) { signOut(); throw new Unauthorized(); }
-      const body = res.status === 204 ? null : await res.json();
-      if (!res.ok) throw new Error(body?.error ?? `HTTP ${res.status}`);
-      return body;
-    },
-    [apiKey, signOut],
-  );
-
-  const refreshSaved = useCallback(
-    () => call("funnels").then((b) => setSaved(b.data), (e) => setError(e.message)),
-    [call],
-  );
-  useEffect(() => {
-    refreshSaved();
-    call("events/names").then((b) => setNames(b.data.map((e: { event: string }) => e.event)), () => {});
-  }, [call, refreshSaved]);
-
-  const valid = draft.steps.length >= 2 && draft.steps.every((s) => /^[a-z][a-z0-9_]{0,63}$/.test(s.event) && (!s.filter || s.filter.key));
+  const seq = useRef(0);
   const run = useCallback(async () => {
+    const mine = ++seq.current;
     setRunning(true);
     setError("");
     try {
       const q = new URLSearchParams({ days: String(days), interval: days > 120 ? "week" : "day", ...(platform && { platform }) });
-      const clean = draft.steps.map((s) => ({ event: s.event, ...(s.filter?.key ? { filter: s.filter } : {}) }));
-      setResult(await call(`funnels/query?${q}`, { method: "POST", body: JSON.stringify({ steps: clean, window_hours: draft.window_hours }) }));
+      const out = await call(`funnels/query?${q}`, { method: "POST", body: JSON.stringify({ steps: cleanSteps(def.steps), window_hours: def.window_hours }) });
+      if (mine === seq.current) setResult(out);
     } catch (e) {
-      if (!(e instanceof Unauthorized)) setError((e as Error).message);
+      if (mine === seq.current && !(e instanceof Unauthorized)) setError((e as Error).message);
     } finally {
-      setRunning(false);
+      if (mine === seq.current) setRunning(false);
     }
-  }, [call, days, platform, draft]);
+  }, [call, days, platform, def]);
+  const key = `${def.id ?? "draft"}|${days}|${platform}`;
+  useEffect(() => {
+    setResult(undefined);
+    if (auto && stepsValid(def.steps)) run();
+    /* eslint-disable-next-line react-hooks/exhaustive-deps */
+  }, [key, auto]);
+  return { result, error, running, run };
+}
 
-  // Run when the screen opens or the range changes. Edits wait for the Run button.
-  useEffect(() => { if (valid) run(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [days, platform, draft.id]);
+/** The funnel itself: one centred bar per step, its width the share of people who reached it,
+ *  joined by a band that narrows into the next step. The drop between steps sits on the band. */
+function FunnelShape({ steps, onOpen }: { steps: StepResult[]; onOpen?: () => void }) {
+  const n = steps.length;
+  const width = (s: StepResult) => Math.max(s.conversion_from_start ?? 0, 0.02) * 100;
+  return (
+    <div className="flow">
+      {steps.map((s, i) => {
+        const w = width(s);
+        const prev = i ? steps[i - 1] : undefined;
+        const t = n > 1 ? i / (n - 1) : 0;
+        let gap = null;
+        if (prev) {
+          const l1 = (100 - width(prev)) / 2, r1 = 100 - l1, l2 = (100 - w) / 2, r2 = 100 - l2;
+          const lost = prev.people - s.people;
+          gap = (
+            <div className="flow-gap">
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                <path d={`M${l1} 0 C${l1} 60 ${l2} 40 ${l2} 100 L${r2} 100 C${r2} 40 ${r1} 60 ${r1} 0 Z`} />
+              </svg>
+              <span className="flow-drop" title={`${num(lost)} of ${num(prev.people)} did not continue`}>
+                <ArrowDown size={13} aria-hidden="true" />
+                <strong>{s.drop_off == null ? "–" : percent(s.drop_off)}</strong> drop-off · {num(lost)} lost
+              </span>
+            </div>
+          );
+        }
+        return (
+          <Fragment key={i}>
+            {gap}
+            <div className="flow-row">
+              <button className="flow-bar" style={{ width: `${w}%`, "--t": t } as React.CSSProperties}
+                data-narrow={w < 40 || undefined} onClick={onOpen} disabled={!onOpen}
+                aria-label={`Step ${LETTERS[i]}, ${stepLabel(s)}: ${num(s.people)} people, ${percent(s.conversion_from_start)} of those who started`}>
+                <span className="flow-text">
+                  <span className="flow-label">{stepLabel(s)}</span>
+                  <span className="flow-num">{num(s.people)}</span>
+                </span>
+              </button>
+            </div>
+          </Fragment>
+        );
+      })}
+    </div>
+  );
+}
 
-  const edit = (patch: Partial<Def>) => setDraft((d) => ({ ...d, ...patch }));
-  const editStep = (i: number, patch: Partial<Step>) =>
-    edit({ steps: draft.steps.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
-  const move = (i: number, by: number) => {
-    const steps = [...draft.steps];
-    [steps[i], steps[i + by]] = [steps[i + by], steps[i]];
-    edit({ steps });
-  };
-  const save = async () => {
-    setError("");
-    try {
-      const body = JSON.stringify({ name: draft.name, steps: draft.steps, window_hours: draft.window_hours });
-      const out: Def = draft.id
-        ? await call(`funnels/${draft.id}`, { method: "PUT", body })
-        : await call("funnels", { method: "POST", body });
-      setDraft(out);
-      refreshSaved();
-    } catch (e) {
-      if (!(e instanceof Unauthorized)) setError((e as Error).message);
-    }
-  };
-  const remove = async () => {
-    if (!draft.id || !confirm(`Delete the funnel "${draft.name}"?`)) return;
-    try {
-      await call(`funnels/${draft.id}`, { method: "DELETE" });
-      setDraft(TEMPLATES[1]);
-      refreshSaved();
-    } catch (e) {
-      if (!(e instanceof Unauthorized)) setError((e as Error).message);
-    }
-  };
-
-  const r = result?.data;
+/** The numbers behind a funnel, shown in a popup so the page itself stays simple. */
+function FunnelResult({ result, def }: { result: Result; def: Def }) {
+  const r = result.data;
   const range = useMemo(() => {
-    if (!result) return undefined;
     const pad = (result.interval === "week" ? 84 : 12) * 3600_000;
     return {
       from: new Date(Date.parse(result.from) - pad).toISOString(),
@@ -133,62 +136,174 @@ export function Funnels({ apiKey, signOut }: { apiKey: string; signOut: () => vo
     };
   }, [result]);
   const series = useMemo(
-    () => (r && r.by_period.some((p) => p.conversion != null)
+    () => (r.by_period.some((p) => p.conversion != null)
       ? [{ name: "Conversion", color: "--s1", points: r.by_period.map((p) => [p.bucket, p.conversion] as [string, number | null]) }]
       : []),
     [r],
   );
-
   return (
     <>
-      <div className="filters">
-        <label>
-          Funnel
-          <select value={draft.id ?? ""} onChange={(e) => {
-            const found = saved.find((f) => String(f.id) === e.target.value);
-            setDraft(found ?? TEMPLATES[1]);
-          }}>
-            <option value="">New (template)</option>
-            {saved.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-          </select>
-        </label>
-        <label>
-          Range
-          <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
-            <option value={7}>Last 7 days</option>
-            <option value={30}>Last 30 days</option>
-            <option value={90}>Last 90 days</option>
-          </select>
-        </label>
-        <label>
-          Platform
-          <select value={platform} onChange={(e) => setPlatform(e.target.value)}>
-            <option value="">All</option>
-            <option value="ios">iOS</option><option value="android">Android</option>
-            <option value="web">Web</option><option value="desktop">Desktop</option>
-          </select>
-        </label>
+      <div className="tiles">
+        <Tile label="Entered" icon={LogIn} value={num(r.entered)} note="Did step A in this range" />
+        <Tile label="Completed" icon={Flag} value={num(r.converted)} />
+        <Tile label="Conversion" icon={Percent} value={percent(r.conversion)} />
+        <Tile label="Median time to finish" icon={Hourglass} value={duration(r.median_seconds_to_convert)} />
       </div>
+      {r.immature > 0 && (
+        <p className="note-line">
+          {num(r.immature)} {r.immature === 1 ? "person" : "people"} started less than {WINDOWS.find((w) => w.h === def.window_hours)?.label ?? "the window"} ago
+          and may still finish, so recent conversion can rise.
+        </p>
+      )}
+      <Table title="Steps" empty="" head={["Step", "People", "From start", "From previous", "Dropped", "Median time after previous"]}
+        rows={r.steps.map((s, i) => [
+          <><b>{LETTERS[i]}</b> <code>{stepLabel(s)}</code></>, num(s.people), percent(s.conversion_from_start),
+          i ? percent(s.conversion_from_prev) : "–", i ? percent(s.drop_off) : "–", i ? duration(s.median_seconds_from_prev) : "–",
+        ])} />
+      <Chart title="Conversion by day of entry" kind="line" series={series} format={(v) => percent(v)} max={1} {...range} />
+    </>
+  );
+}
 
-      <section className="card builder">
-        <h2>
-          Steps
-          <span>
-            {TEMPLATES.map((t) => <button key={t.name} onClick={() => setDraft(t)}>Start from {t.name}</button>)}
-          </span>
-        </h2>
+function DetailsDialog({ open, onClose, title, children, wide = true, backdropCloses = true }: {
+  open: boolean; onClose: () => void; title: string; children: React.ReactNode; wide?: boolean; backdropCloses?: boolean;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+  return (
+    <dialog ref={ref} className={wide ? "details" : "details narrow"} onClose={onClose}
+      onClick={(e) => { if (backdropCloses && e.target === ref.current) onClose(); }}>
+      <div className="details-head">
+        <h2>{title}</h2>
+        <button className="icon" onClick={onClose} aria-label="Close"><X size={16} aria-hidden="true" /></button>
+      </div>
+      {open && <div className="details-body">{children}</div>}
+    </dialog>
+  );
+}
+
+/** One line above the funnel: how many started and finished. */
+function Headline({ r }: { r: Result["data"] }) {
+  return (
+    <p className="flow-head">
+      <strong>{percent(r.conversion)}</strong> finished · {num(r.entered)} started, {num(r.converted)} reached the last step
+    </p>
+  );
+}
+
+function Filters({ days, setDays, platform, setPlatform }: { days: number; setDays: (n: number) => void; platform: string; setPlatform: (s: string) => void }) {
+  return (
+    <div className="filters">
+      <label>
+        Range
+        <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
+          <option value={7}>Last 7 days</option>
+          <option value={30}>Last 30 days</option>
+          <option value={90}>Last 90 days</option>
+        </select>
+      </label>
+      <label>
+        Platform
+        <select value={platform} onChange={(e) => setPlatform(e.target.value)}>
+          <option value="">All</option>
+          <option value="ios">iOS</option><option value="android">Android</option>
+          <option value="web">Web</option><option value="desktop">Desktop</option>
+        </select>
+      </label>
+    </div>
+  );
+}
+
+function FunnelDetail({ call, def, onEdit, onDelete }: { call: Call; def: Def; onEdit: () => void; onDelete: () => void }) {
+  const [days, setDays] = useState(30);
+  const [platform, setPlatform] = useState("");
+  const [open, setOpen] = useState(false);
+  const { result, error, running } = useFunnelRun(call, def, days, platform, true);
+  return (
+    <section className="card detail-col">
+      <h2>
+        {def.name}
+        <span className="actions">
+          <button onClick={onEdit}><Pencil size={14} aria-hidden="true" /> Edit</button>
+          <button onClick={onDelete}><Trash2 size={14} aria-hidden="true" /> Delete</button>
+        </span>
+      </h2>
+      <div className="detail-bar">
+        <Filters days={days} setDays={setDays} platform={platform} setPlatform={setPlatform} />
+        <button disabled={!result} onClick={() => setOpen(true)}><BarChart3 size={14} aria-hidden="true" /> Details</button>
+      </div>
+      {error && <p className="error">{error}</p>}
+      {running && !result && <p className="empty">Running…</p>}
+      {result && (
+        <>
+          <Headline r={result.data} />
+          <FunnelShape steps={result.data.steps} onOpen={() => setOpen(true)} />
+          <p className="note-line">Finish within {WINDOWS.find((w) => w.h === def.window_hours)?.label ?? `${def.window_hours} hours`}. Click the funnel for the numbers.</p>
+          <DetailsDialog open={open} onClose={() => setOpen(false)} title={def.name}>
+            <FunnelResult result={result} def={def} />
+          </DetailsDialog>
+        </>
+      )}
+    </section>
+  );
+}
+
+function FunnelEditor({ call, names, initial, onDone }: { call: Call; names: string[]; initial: Def; onDone: (saved?: Def) => void }) {
+  const [draft, setDraft] = useState<Def>(initial);
+  const [days, setDays] = useState(30);
+  const [platform, setPlatform] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const valid = stepsValid(draft.steps);
+  // The preview waits for the Preview button: each run reads raw events.
+  const { result, error, running, run } = useFunnelRun(call, draft, days, platform, false);
+
+  const edit = (patch: Partial<Def>) => setDraft((d) => ({ ...d, ...patch }));
+  const editStep = (i: number, patch: Partial<Step>) => edit({ steps: draft.steps.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
+  const move = (i: number, by: number) => {
+    const steps = [...draft.steps];
+    [steps[i], steps[i + by]] = [steps[i + by], steps[i]];
+    edit({ steps });
+  };
+  const save = async () => {
+    setSaveError("");
+    setSaving(true);
+    try {
+      const body = JSON.stringify({ name: draft.name.trim(), steps: cleanSteps(draft.steps), window_hours: draft.window_hours });
+      const out: Def = draft.id ? await call(`funnels/${draft.id}`, { method: "PUT", body }) : await call("funnels", { method: "POST", body });
+      onDone(out);
+    } catch (e) {
+      if (!(e instanceof Unauthorized)) setSaveError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="editor builder">
+        <label className="name-field">
+          Name
+          <input value={draft.name} placeholder="e.g. Onboarding" aria-label="Funnel name" maxLength={60} onChange={(e) => edit({ name: e.target.value })} />
+        </label>
+        <h3 className="sub">Steps <span className="count">in order, A to {LETTERS[draft.steps.length - 1]}</span></h3>
         <datalist id="event-names">{names.map((n) => <option key={n} value={n} />)}</datalist>
         <ol className="steps">
           {draft.steps.map((s, i) => (
             <li key={i}>
-              <input list="event-names" value={s.event} placeholder="event_name" aria-label={`Step ${i + 1} event`}
+              <span className="letter">{LETTERS[i]}</span>
+              <input list="event-names" value={s.event} placeholder="event_name" aria-label={`Step ${LETTERS[i]} event`}
                 onChange={(e) => editStep(i, { event: e.target.value.trim() })} />
               {s.filter ? (
                 <>
-                  <input value={s.filter.key} placeholder="property" aria-label={`Step ${i + 1} property`}
+                  <input value={s.filter.key} placeholder="property" aria-label={`Step ${LETTERS[i]} property`}
                     onChange={(e) => editStep(i, { filter: { ...s.filter!, key: e.target.value.trim() } })} />
                   <span>=</span>
-                  <input value={s.filter.value} placeholder="value" aria-label={`Step ${i + 1} value`}
+                  <input value={s.filter.value} placeholder="value" aria-label={`Step ${LETTERS[i]} value`}
                     onChange={(e) => editStep(i, { filter: { ...s.filter!, value: e.target.value } })} />
                   <button onClick={() => editStep(i, { filter: undefined })} aria-label="Remove property filter">×</button>
                 </>
@@ -202,66 +317,132 @@ export function Funnels({ apiKey, signOut }: { apiKey: string; signOut: () => vo
           ))}
         </ol>
         <div className="row">
-          <button disabled={draft.steps.length >= 8} onClick={() => edit({ steps: [...draft.steps, { event: "" }] })}>Add step</button>
+          <button disabled={draft.steps.length >= 8} onClick={() => edit({ steps: [...draft.steps, { event: "" }] })}><Plus size={14} aria-hidden="true" /> Add step</button>
           <label>
             Finish within
             <select value={draft.window_hours} onChange={(e) => edit({ window_hours: Number(e.target.value) })}>
               {WINDOWS.map((w) => <option key={w.h} value={w.h}>{w.label}</option>)}
             </select>
           </label>
-          <button disabled={!valid || running} onClick={run}>{running ? "Running…" : "Run"}</button>
-          <input value={draft.name} placeholder="Name" aria-label="Funnel name" maxLength={60} onChange={(e) => edit({ name: e.target.value })} />
-          <button disabled={!valid || !draft.name.trim()} onClick={save}>{draft.id ? "Save changes" : "Save"}</button>
-          {draft.id && <button onClick={remove}>Delete</button>}
         </div>
         <p className="note-line">
-          People enter at their first step-1 event in the range, then must do each step in order within the time above.
+          People enter at their first step A event in the range, then must do each step in order within the time above.
           Event names must match what your apps send. Funnels read raw events, kept 90 days.
         </p>
-      </section>
+        {!draft.id && (
+          <p className="note-line">
+            Start from: {TEMPLATES.map((t) => <button key={t.name} className="link inline" onClick={() => setDraft({ ...t })}>{t.name}</button>)}
+          </p>
+        )}
+      <div className="preview">
+        <h3 className="sub">Preview</h3>
+        <div className="row">
+          <Filters days={days} setDays={setDays} platform={platform} setPlatform={setPlatform} />
+          <button disabled={!valid || running} onClick={run}>{running ? "Running…" : "Run preview"}</button>
+        </div>
+        {error && <p className="error">{error}</p>}
+        {result && (
+          <>
+            <Headline r={result.data} />
+            <FunnelShape steps={result.data.steps} />
+          </>
+        )}
+      </div>
+      <div className="row footer">
+        {saveError && <span className="error">{saveError}</span>}
+        <button onClick={() => onDone()}>Cancel</button>
+        <button className="primary" disabled={!valid || !draft.name.trim() || saving} onClick={save}>{draft.id ? "Save changes" : "Create funnel"}</button>
+      </div>
+    </div>
+  );
+}
 
+export function Funnels({ apiKey, signOut }: { apiKey: string; signOut: () => void }) {
+  const [saved, setSaved] = useState<Def[]>();
+  const [names, setNames] = useState<string[]>([]);
+  const [selected, setSelected] = useState<number>();
+  const [editing, setEditing] = useState<Def>();
+  const [error, setError] = useState("");
+
+  const call = useCallback<Call>(
+    async (path, init = {}) => {
+      const res = await fetch(`/v1/${path}`, { ...init, headers: { authorization: `Bearer ${apiKey}`, ...init.headers } });
+      if (res.status === 401) { signOut(); throw new Unauthorized(); }
+      const body = res.status === 204 ? null : await res.json();
+      if (!res.ok) throw new Error(body?.error ?? `HTTP ${res.status}`);
+      return body;
+    },
+    [apiKey, signOut],
+  );
+
+  const refresh = useCallback(
+    () => call("funnels").then((b) => { setSaved(b.data); return b.data as Def[]; }, (e) => { setError(e.message); return [] as Def[]; }),
+    [call],
+  );
+  useEffect(() => {
+    refresh().then((list) => setSelected((s) => s ?? list[0]?.id));
+    call("events/names").then((b) => setNames(b.data.map((e: { event: string }) => e.event)), () => {});
+  }, [call, refresh]);
+
+  const remove = async (f: Def) => {
+    if (!f.id || !confirm(`Delete the funnel "${f.name}"?`)) return;
+    try {
+      await call(`funnels/${f.id}`, { method: "DELETE" });
+      const list = await refresh();
+      setSelected(list[0]?.id);
+    } catch (e) {
+      if (!(e instanceof Unauthorized)) setError((e as Error).message);
+    }
+  };
+
+  const current = saved?.find((f) => f.id === selected);
+  return (
+    <>
+      <div className="funnel-head">
+        <button className="primary" onClick={() => setEditing({ name: "", window_hours: 24, steps: [{ event: "" }, { event: "" }] })}>
+          <Plus size={16} aria-hidden="true" /> Create Funnel
+        </button>
+      </div>
       {error && <p className="error">{error}</p>}
-      {r && range && (
-        <>
-          <div className="tiles">
-            <Tile label="Entered" icon={LogIn} value={num(r.entered)} note="Did step 1 in this range" />
-            <Tile label="Completed" icon={Flag} value={num(r.converted)} />
-            <Tile label="Conversion" icon={Percent} value={percent(r.conversion)} />
-            <Tile label="Median time to finish" icon={Hourglass} value={duration(r.median_seconds_to_convert)} />
+      {saved && saved.length === 0 && (
+        <section className="card empty-state">
+          <Filter size={28} aria-hidden="true" />
+          <h2>No funnels yet</h2>
+          <p>A funnel shows how many people get from one event to the next, and where they drop off. Pick the events in order, A to B to C.</p>
+          <div className="row">
+            <button className="primary" onClick={() => setEditing({ name: "", window_hours: 24, steps: [{ event: "" }, { event: "" }] })}>Create Funnel</button>
+            {TEMPLATES.map((t) => <button key={t.name} onClick={() => setEditing({ ...t })}>Start from {t.name}</button>)}
           </div>
-          <section className="card">
-            <h2>Where people drop off</h2>
-            <div className="funnel">
-              {r.steps.map((s, i) => (
-                <div key={i} className="funnel-step">
-                  <div className="funnel-label">
-                    <span>{i + 1}. <code>{stepLabel(s)}</code></span>
-                    <span>{num(s.people)} · {percent(s.conversion_from_start)}</span>
-                  </div>
-                  <div className="funnel-track"><div className="funnel-bar" style={{ width: `${(s.conversion_from_start ?? 0) * 100}%` }} /></div>
-                  {i > 0 && (
-                    <div className="funnel-note">
-                      {s.drop_off == null ? "" : `${percent(s.drop_off)} dropped here`} · median {duration(s.median_seconds_from_prev)} after the previous step
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-            {r.immature > 0 && (
-              <p className="note-line">
-                {num(r.immature)} {r.immature === 1 ? "person" : "people"} started less than {WINDOWS.find((w) => w.h === draft.window_hours)?.label ?? "the window"} ago
-                and may still finish, so recent conversion can rise.
-              </p>
-            )}
-          </section>
-          <Chart title="Conversion by day of entry" kind="line" series={series} format={(v) => percent(v)} max={1} {...range} />
-          <Table title="Steps" empty="" head={["Step", "People", "From start", "From previous", "Dropped", "Median time after previous"]}
-            rows={r.steps.map((s, i) => [
-              <code>{stepLabel(s)}</code>, num(s.people), percent(s.conversion_from_start),
-              i ? percent(s.conversion_from_prev) : "–", i ? percent(s.drop_off) : "–", i ? duration(s.median_seconds_from_prev) : "–",
-            ])} />
-        </>
+        </section>
       )}
+      {saved && saved.length > 0 && (
+        <div className="funnel-split">
+          <section className="card list-col">
+            <h2>Funnels <span className="count">{saved.length}</span></h2>
+            <ul className="funnel-list">
+              {saved.map((f) => (
+                <li key={f.id}>
+                  <button aria-pressed={f.id === selected} onClick={() => setSelected(f.id)}>
+                    <b>{f.name}</b>
+                    <span>{f.steps.length} steps · {f.steps.map((s) => s.event).join(" → ")}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+          {current && <FunnelDetail key={current.id} call={call} def={current} onEdit={() => setEditing(current)} onDelete={() => remove(current)} />}
+        </div>
+      )}
+      {/* The form keeps its contents if you click outside it; Cancel, × or Escape close it. */}
+      <DetailsDialog open={!!editing} wide={false} backdropCloses={false} onClose={() => setEditing(undefined)}
+        title={editing?.id ? `Edit ${editing.name}` : "Create funnel"}>
+        {editing && (
+          <FunnelEditor key={editing.id ?? "new"} call={call} names={names} initial={editing} onDone={async (out) => {
+            setEditing(undefined);
+            if (out) { await refresh(); setSelected(out.id); }
+          }} />
+        )}
+      </DetailsDialog>
     </>
   );
 }

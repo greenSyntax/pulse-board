@@ -17,7 +17,7 @@ const PAGES: Page[] = [
   { name: "Growth", icon: TrendingUp, about: "Active people, new people and where they come from", group: "Product", refresh: "Refreshes every 5 min" },
   { name: "Engagement", icon: MousePointerClick, about: "Sessions, screens and events", group: "Product", refresh: "Refreshes every 5 min" },
   { name: "Retention", icon: Repeat, about: "How many people come back after their first day", group: "Product", refresh: "Refreshes every 5 min" },
-  { name: "Funnels", icon: Filter, about: "Where people drop off between steps", group: "Product", refresh: "Runs when you press Run" },
+  { name: "Funnels", icon: Filter, about: "Where people drop off between steps", group: "Product", refresh: "Runs when you open a funnel" },
   { name: "Events", icon: ListTree, about: "Search the raw events your apps send", group: "Product", refresh: "Updates when you search" },
   { name: "Ops", icon: Server, about: "API traffic, errors, latency and the database", group: "System", refresh: "Refreshes every minute" },
 ];
