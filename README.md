@@ -1,8 +1,49 @@
 # Pulse
 
-Self-hosted app analytics and API monitoring on a Raspberry Pi 4. Design: [ARCHITECTURE.md](ARCHITECTURE.md).
+Self-hosted product analytics and API monitoring for your own apps (iOS, Android, web, desktop and their backends),
+small enough to run on a **Raspberry Pi 4 (4 GB RAM, 64 GB storage)**. One Go binary, one PostgreSQL + TimescaleDB
+database, one dashboard, a public read API, and client libraries that send events from your apps.
 
-**Status:** Phase 1 (API monitoring): server, Ops dashboard, uptime checks, MongoDB and Redis collectors, alerts, and the Node middleware. Product analytics starts in Phase 2.
+## What you get
+
+| Area | Metrics |
+| --- | --- |
+| **Growth** | total, new and active users, MAU, new users by platform, channel (organic or paid) and country |
+| **Engagement** | DAU / WAU / MAU, stickiness, sessions, sessions per user, median session length, crash-free users, top events and screens |
+| **Retention** | D1 / D7 / D14 / D30, retention curve, cohort heatmap (daily, weekly or monthly cohorts) |
+| **Funnels** | build your own (for example App Launch → Onboarding → Home → First Log): conversion, drop-off, time between steps |
+| **Ops** | requests per minute, 2xx / 4xx / 5xx, p50 / p90 / p95, per-endpoint table, uptime checks, MongoDB latency and slow queries, Redis hit rate, alerts |
+
+Every range can be daily, weekly or monthly. Not built yet: revenue, ARPU, LTV, CAC, referral and ratings (Phase 4).
+
+## Status
+
+| Phase | State |
+| --- | --- |
+| 0. Pi foundation, load test | built, tested on a Mac; **not yet run on a Pi** |
+| 1. API monitoring and the Node middleware | built and tested |
+| 2. Product analytics, web and iOS libraries, Growth / Engagement / Retention | built and tested |
+| 3. Funnels | built and tested; the Android library is still to do |
+| 4. Business metrics | not started |
+
+## Repository
+
+```
+server/          Go server (server/internal/pulse), embeds the built dashboard
+dashboard/       React + Vite + ECharts
+db/migrations/   SQL migrations, applied in order by scripts/migrate.sh
+sdks/ios/        PulseKit, Swift package (iOS 16+, macOS 13+)
+sdks/web/        TypeScript, for browsers and Electron
+sdks/node/       Express middleware and MongoDB hook for backends
+deploy/          docker-compose.yml and .env.example
+scripts/         Pi setup, migrate, backup, restore test, reset-dev
+tests/           end-to-end tests against a running server
+loadtest/        seed data and benchmarks
+docs/            SDK_CONTRACT.md, the format every library follows
+```
+
+Design and decisions: [ARCHITECTURE.md](ARCHITECTURE.md). Library rules: [docs/SDK_CONTRACT.md](docs/SDK_CONTRACT.md).
+Working on the code with Claude Code: [CLAUDE.md](CLAUDE.md).
 
 ## Set up the Pi
 
