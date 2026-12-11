@@ -1,0 +1,11 @@
+\set u random(1, 100000)
+SELECT ingest_events(1, 1, gen_random_uuid(), (
+  SELECT jsonb_agg(jsonb_build_object(
+    'type', 'track',
+    'event', (ARRAY['app_opened','session_start','home_viewed','screen_view'])[1 + (g % 4)],
+    'ts', clock_timestamp(),
+    'message_id', gen_random_uuid(),
+    'anonymous_id', 'u' || (:u + g % 10),
+    'platform', 'ios', 'app_version', '1.4.0', 'country', 'IN',
+    'properties', jsonb_build_object('index', g % 5)))
+  FROM generate_series(1, 100) g));

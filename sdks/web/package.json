@@ -1,0 +1,16 @@
+{
+  "name": "@pulse/web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Pulse analytics for browsers and Electron renderers",
+  "exports": "./src/pulse.ts",
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.0.2"
+  }
+}

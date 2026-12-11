@@ -1,0 +1,41 @@
+export const num = (v: number) => new Intl.NumberFormat("en", { notation: v >= 10_000 ? "compact" : "standard", maximumFractionDigits: 1 }).format(v);
+export const ms = (v: number | null) => (v == null ? "–" : v >= 1000 ? `${(v / 1000).toFixed(2)} s` : `${Math.round(v)} ms`);
+export const msValue = (v: number) => ms(v);
+export const percent = (v: number | null) => (v == null ? "–" : `${(v * 100).toFixed(v > 0.999 && v < 1 ? 2 : 1)}%`);
+
+export function Tile({ label, value, note }: { label: string; value: string; note?: string }) {
+  return (
+    <div className="card tile">
+      <div className="label">{label}</div>
+      <div className="value">{value}</div>
+      {note && <div className="note">{note}</div>}
+    </div>
+  );
+}
+
+export function Status({ ok, children }: { ok: boolean; children: string }) {
+  return (
+    <>
+      <span className="dot" style={{ background: ok ? "var(--good)" : "var(--critical)" }} />
+      {children}
+    </>
+  );
+}
+
+export function Table({ title, head, rows, empty }: { title: string; head: React.ReactNode[]; rows: React.ReactNode[][]; empty: string }) {
+  return (
+    <section className="card">
+      <h2>{title}</h2>
+      {rows.length === 0 ? (
+        <p className="empty">{empty}</p>
+      ) : (
+        <div className="scroll">
+          <table>
+            <thead><tr>{head.map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
+            <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}

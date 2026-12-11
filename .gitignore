@@ -1,0 +1,10 @@
+.env
+backups/
+*.dump
+.DS_Store
+node_modules/
+dashboard/dist/
+deploy/config/pulse.json
+.build/
+.swiftpm/
+*.xcodeproj/xcuserdata/

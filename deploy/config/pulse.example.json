@@ -1,0 +1,21 @@
+{
+  "probes": [
+    { "project": 1, "name": "nemoo-api", "url": "https://your-api.example.com/healthz", "every_seconds": 30 }
+  ],
+  "collectors": [
+    { "project": 1, "name": "mongo", "type": "mongodb", "url": "${MONGO_URL}", "every_seconds": 30 },
+    { "project": 1, "name": "redis", "type": "redis", "url": "${REDIS_URL}", "every_seconds": 30 }
+  ],
+  "alerts": [
+    { "project": 1, "name": "API errors above 2%", "metric": "failure_rate", "op": ">", "threshold": 0.02, "for_minutes": 5, "min_requests": 20 },
+    { "project": 1, "name": "API p95 above 800 ms", "metric": "p95_ms", "op": ">", "threshold": 800, "for_minutes": 10, "min_requests": 20 },
+    { "project": 1, "name": "API down", "metric": "probe_failures", "op": ">", "threshold": 1, "for_minutes": 5, "target": "nemoo-api" },
+    { "project": 1, "name": "Redis hit rate below 80%", "metric": "redis_hit_rate", "op": "<", "threshold": 0.8, "for_minutes": 10 },
+    { "project": 1, "name": "Pulse disk above 75%", "metric": "disk_used_pct", "op": ">", "threshold": 75, "for_minutes": 5 }
+  ],
+  "notify": [
+    { "type": "ntfy", "url": "${ALERT_WEBHOOK_URL}" }
+  ],
+  "disk_path": "/pgdata",
+  "disk_project": 1
+}

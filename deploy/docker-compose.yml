@@ -1,0 +1,89 @@
+name: pulse
+
+services:
+  db:
+    image: timescale/timescaledb:2.32.2-pg18
+    environment:
+      POSTGRES_USER: pulse
+      POSTGRES_DB: pulse
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+      TIMESCALEDB_TELEMETRY: "off"
+      NO_TS_TUNE: "true"            # tuning is set explicitly below
+    # Sized for a Raspberry Pi 4 with 4 GB RAM and an SSD.
+    command:
+      - postgres
+      - -cshared_preload_libraries=timescaledb
+      - -ctimescaledb.telemetry_level=off
+      - -cmax_connections=40
+      - -cshared_buffers=768MB
+      - -ceffective_cache_size=2GB
+      - -cwork_mem=16MB
+      - -cmaintenance_work_mem=192MB
+      - -cmax_worker_processes=12
+      - -ctimescaledb.max_background_workers=6
+      - -cmax_parallel_workers=4
+      - -cmax_parallel_workers_per_gather=2
+      - -cwal_compression=on
+      - -cmax_wal_size=2GB
+      - -ccheckpoint_completion_target=0.9
+      - -crandom_page_cost=1.1
+      - -ceffective_io_concurrency=100
+      - -cjit=off
+      - -clog_min_duration_statement=1000
+    volumes:
+      - pgdata:/var/lib/postgresql
+    ports:
+      - "127.0.0.1:${PG_PORT:-5433}:5432"   # never exposed to the network
+    shm_size: 256mb
+    mem_limit: 2g
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pulse -d pulse"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+    restart: unless-stopped
+
+  pulse:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    image: ${PULSE_IMAGE:-pulse:local}
+    env_file: .env                  # lets config/pulse.json refer to ${MONGO_URL} and friends
+    environment:
+      DATABASE_URL: postgres://pulse:${POSTGRES_PASSWORD}@db:5432/pulse
+      PULSE_CONFIG: /config/pulse.json
+    volumes:
+      - ./config:/config:ro
+      - pgdata:/pgdata:ro           # only to measure free disk space
+    ports:
+      - "127.0.0.1:${PULSE_PORT:-8080}:8080"
+    depends_on:
+      db: { condition: service_healthy }
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 300m
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+    restart: unless-stopped
+
+  # Started only with: docker compose --profile tunnel up -d
+  cloudflared:
+    image: cloudflare/cloudflared:${CLOUDFLARED_TAG:-latest}
+    profiles: [tunnel]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    mem_limit: 128m
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+    restart: unless-stopped
+
+volumes:
+  pgdata:
