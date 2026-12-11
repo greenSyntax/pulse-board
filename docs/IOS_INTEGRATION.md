@@ -40,30 +40,51 @@ URL yet.
 
 | Where the app runs | URL | Works today |
 | --- | --- | --- |
-| Simulator on this Mac | `http://127.0.0.1:8080` | Yes |
-| iPhone on the same Wi-Fi | `http://192.168.1.12:8080` | After the change below |
+| Simulator on this Mac | `http://127.0.0.1:8080` (or the LAN address while `PULSE_BIND` is set) | Yes |
+| iPhone on the same Wi-Fi | `http://192.168.1.12:8080` | After setting `PULSE_BIND` (below), if the router allows devices to talk to each other |
+| iPhone over Tailscale | `http://100.84.93.55:8080` | After setting `PULSE_BIND` (below) |
 | Any device, production | `https://<your Pulse hostname>` (Cloudflare Tunnel to the Pi) | Once the Pi is deployed |
 
 ### Reaching your Mac from an iPhone
 
-Pulse listens only on `127.0.0.1`, so a phone cannot reach it yet. To test on a phone, change the `pulse` service's
-`ports` line in `deploy/docker-compose.yml` on your Mac, and don't commit it:
-
-```yaml
-    ports:
-      - "192.168.1.12:${PULSE_PORT:-8080}:8080"
-```
-
-Then recreate the container and check from the Mac:
+Pulse listens only on `127.0.0.1` by default, so a phone cannot reach it. To test on a phone, set the address in
+your local `deploy/.env` (it is not committed) and recreate the container:
 
 ```bash
+echo 'PULSE_BIND=192.168.1.12' >> deploy/.env
 docker compose --project-directory deploy up -d pulse
 curl -s http://192.168.1.12:8080/healthz
 ```
 
-Anyone on the same Wi-Fi can then reach the API and the dashboard sign-in, so do this only on a network you trust,
-and change the line back to `127.0.0.1` when you are done. If macOS asks whether Docker may accept incoming
-connections, allow it. If the address changes (DHCP), update the line and the app's URL.
+Docker binds one address, so while `PULSE_BIND` is set, `127.0.0.1` stops working on the Mac: use
+`http://192.168.1.12:8080` for the simulator and the dashboard too. Remove the line and recreate the container to
+go back to `127.0.0.1`.
+
+Anyone on the same Wi-Fi can then reach the API and the dashboard sign-in, so do this only on a network you trust.
+If the address changes (DHCP), update the line and the app's URL. If it still does not open on the phone:
+
+- The phone must be on the same Wi-Fi as the Mac, not mobile data, a guest network or a VPN. Some routers block
+  devices from talking to each other ("client isolation" or "AP isolation").
+- macOS firewall: **System Settings → Network → Firewall**. If it is on, allow incoming connections for Docker.
+- Open `http://192.168.1.12:8080/healthz` in the iPhone's Safari first. It should show `ok`.
+
+### Reaching your Mac over Tailscale (works on any network)
+
+If the phone cannot reach the Mac over Wi-Fi (router isolation, guest network, mobile data), use Tailscale. Install
+the Tailscale app on the iPhone, sign in to the same account as the Mac, and keep it connected. Then bind Pulse to
+the Mac's Tailscale address:
+
+```bash
+tailscale ip -4                       # for example 100.84.93.55
+# in deploy/.env:  PULSE_BIND=100.84.93.55
+docker compose --project-directory deploy up -d pulse
+curl -s http://100.84.93.55:8080/healthz
+```
+
+Use `http://100.84.93.55:8080` as the app's URL and open `http://100.84.93.55:8080/healthz` in the iPhone's Safari to
+check. Only devices on your tailnet can reach it, which is safer than opening the Wi-Fi. `100.x` addresses are not
+"local networking" to iOS, so a Debug build needs `NSAllowsArbitraryLoads = YES` for plain `http`, and `127.0.0.1` and
+the LAN address stop working on the Mac while `PULSE_BIND` is set.
 
 Without Cloudflare in front, Pulse records no country and rate-limits all LAN devices as one address. That is
 expected in local testing.

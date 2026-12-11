@@ -60,7 +60,7 @@ services:
       - ./config:/config:ro
       - pgdata:/pgdata:ro           # only to measure free disk space
     ports:
-      - "127.0.0.1:${PULSE_PORT:-8080}:8080"
+      - "${PULSE_BIND:-127.0.0.1}:${PULSE_PORT:-8080}:8080"   # 127.0.0.1 unless PULSE_BIND is set
     depends_on:
       db: { condition: service_healthy }
     read_only: true
