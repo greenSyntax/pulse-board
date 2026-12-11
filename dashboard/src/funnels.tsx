@@ -1,3 +1,4 @@
+import { Flag, Hourglass, LogIn, Percent } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Unauthorized } from "./api";
 import { Chart } from "./Chart";
@@ -223,10 +224,10 @@ export function Funnels({ apiKey, signOut }: { apiKey: string; signOut: () => vo
       {r && range && (
         <>
           <div className="tiles">
-            <Tile label="Entered" value={num(r.entered)} note="Did step 1 in this range" />
-            <Tile label="Completed" value={num(r.converted)} />
-            <Tile label="Conversion" value={percent(r.conversion)} />
-            <Tile label="Median time to finish" value={duration(r.median_seconds_to_convert)} />
+            <Tile label="Entered" icon={LogIn} value={num(r.entered)} note="Did step 1 in this range" />
+            <Tile label="Completed" icon={Flag} value={num(r.converted)} />
+            <Tile label="Conversion" icon={Percent} value={percent(r.conversion)} />
+            <Tile label="Median time to finish" icon={Hourglass} value={duration(r.median_seconds_to_convert)} />
           </div>
           <section className="card">
             <h2>Where people drop off</h2>

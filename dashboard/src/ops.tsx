@@ -1,3 +1,4 @@
+import { ArrowLeftRight, CircleCheck, CircleX, Gauge, HeartPulse, Timer } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { type Data, load, Unauthorized } from "./api";
 import { Chart, type Series } from "./Chart";
@@ -122,15 +123,15 @@ export function Ops({ apiKey, signOut }: { apiKey: string; signOut: () => void }
             </section>
           )}
           <div className="tiles">
-            <Tile label="Total requests" value={num(s.requests)} />
-            <Tile label="Requests / min" value={num(s.rpm)} note={s.peak ? `Peak ${num(s.peak.requests)} at ${when(s.peak.at)}` : undefined} />
-            <Tile label="Success (2xx)" value={percent(s.success_rate)} />
-            <Tile label="Failure (5xx)" value={percent(s.failure_rate)} note={`${num(s.s4xx)} client errors (4xx)`} />
-            <Tile label="p50 response" value={ms(s.p50_ms)} />
-            <Tile label="p90 response" value={ms(s.p90_ms)} />
-            <Tile label="p95 response" value={ms(s.p95_ms)} note={`p99 ${ms(s.p99_ms)}`} />
+            <Tile label="Total requests" icon={ArrowLeftRight} value={num(s.requests)} />
+            <Tile label="Requests / min" icon={Gauge} value={num(s.rpm)} note={s.peak ? `Peak ${num(s.peak.requests)} at ${when(s.peak.at)}` : undefined} />
+            <Tile label="Success (2xx)" icon={CircleCheck} value={percent(s.success_rate)} />
+            <Tile label="Failure (5xx)" icon={CircleX} value={percent(s.failure_rate)} note={`${num(s.s4xx)} client errors (4xx)`} />
+            <Tile label="p50 response" icon={Timer} value={ms(s.p50_ms)} />
+            <Tile label="p90 response" icon={Timer} value={ms(s.p90_ms)} />
+            <Tile label="p95 response" icon={Timer} value={ms(s.p95_ms)} note={`p99 ${ms(s.p99_ms)}`} />
             {data.uptime.map((u) => (
-              <Tile key={u.name} label={`Uptime · ${u.name}`} value={percent(u.uptime)}
+              <Tile key={u.name} label={`Uptime · ${u.name}`} icon={HeartPulse} value={percent(u.uptime)}
                 note={u.up ? `Up now, ${ms(u.avg_latency_ms)} average` : `Down now (status ${u.last_status || "none"})`} />
             ))}
           </div>

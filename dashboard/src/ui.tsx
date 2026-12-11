@@ -1,12 +1,17 @@
+import type { LucideIcon } from "lucide-react";
+
 export const num = (v: number) => new Intl.NumberFormat("en", { notation: v >= 10_000 ? "compact" : "standard", maximumFractionDigits: 1 }).format(v);
 export const ms = (v: number | null) => (v == null ? "–" : v >= 1000 ? `${(v / 1000).toFixed(2)} s` : `${Math.round(v)} ms`);
 export const msValue = (v: number) => ms(v);
 export const percent = (v: number | null) => (v == null ? "–" : `${(v * 100).toFixed(v > 0.999 && v < 1 ? 2 : 1)}%`);
 
-export function Tile({ label, value, note }: { label: string; value: string; note?: string }) {
+export function Tile({ label, value, note, icon: Icon }: { label: string; value: string; note?: string; icon?: LucideIcon }) {
   return (
     <div className="card tile">
-      <div className="label">{label}</div>
+      <div className="tile-head">
+        <span className="label">{label}</span>
+        {Icon && <span className="tile-icon"><Icon size={16} /></span>}
+      </div>
       <div className="value">{value}</div>
       {note && <div className="note">{note}</div>}
     </div>

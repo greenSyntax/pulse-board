@@ -1,22 +1,23 @@
 import { StrictMode, useCallback, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Activity, Filter, KeyRound, LogOut, MousePointerClick, PanelLeftClose, PanelLeftOpen, Repeat, Server, TrendingUp,
+  Activity, ChevronRight, Filter, KeyRound, LogOut, MousePointerClick, PanelLeftClose, PanelLeftOpen, Repeat, Server, TrendingUp,
   type LucideIcon,
 } from "lucide-react";
 import { Funnels } from "./funnels";
 import { Ops } from "./ops";
 import { Product, type View } from "./product";
+import "./fonts/fonts.css";
 import "./style.css";
 
-type Page = { name: "Growth" | "Engagement" | "Retention" | "Funnels" | "Ops"; icon: LucideIcon; about: string; group: string };
+type Page = { name: "Growth" | "Engagement" | "Retention" | "Funnels" | "Ops"; icon: LucideIcon; about: string; group: string; refresh: string };
 
 const PAGES: Page[] = [
-  { name: "Growth", icon: TrendingUp, about: "Active people, new people and where they come from", group: "Product" },
-  { name: "Engagement", icon: MousePointerClick, about: "Sessions, screens and events", group: "Product" },
-  { name: "Retention", icon: Repeat, about: "How many people come back after their first day", group: "Product" },
-  { name: "Funnels", icon: Filter, about: "Where people drop off between steps", group: "Product" },
-  { name: "Ops", icon: Server, about: "API traffic, errors, latency and the database", group: "System" },
+  { name: "Growth", icon: TrendingUp, about: "Active people, new people and where they come from", group: "Product", refresh: "Refreshes every 5 min" },
+  { name: "Engagement", icon: MousePointerClick, about: "Sessions, screens and events", group: "Product", refresh: "Refreshes every 5 min" },
+  { name: "Retention", icon: Repeat, about: "How many people come back after their first day", group: "Product", refresh: "Refreshes every 5 min" },
+  { name: "Funnels", icon: Filter, about: "Where people drop off between steps", group: "Product", refresh: "Runs when you press Run" },
+  { name: "Ops", icon: Server, about: "API traffic, errors, latency and the database", group: "System", refresh: "Refreshes every minute" },
 ];
 
 function Shell({ apiKey, signOut }: { apiKey: string; signOut: () => void }) {
@@ -35,18 +36,18 @@ function Shell({ apiKey, signOut }: { apiKey: string; signOut: () => void }) {
       <aside className="sidebar">
         <div className="brand">
           <span className="brand-mark"><Activity size={18} strokeWidth={2.25} /></span>
-          <span className="label">Pulse</span>
+          <span className="nav-label">Pulse</span>
         </div>
         <nav aria-label="Dashboards">
           {groups.map((g) => (
             <div key={g} className="nav-group">
-              <div className="nav-heading label">{g}</div>
+              <div className="nav-heading nav-label">{g}</div>
               {PAGES.filter((p) => p.group === g).map((p) => (
                 <a key={p.name} href={`#${p.name.toLowerCase()}`} title={p.name}
                   aria-current={p.name === page.name ? "page" : undefined}
                   onClick={(e) => { e.preventDefault(); history.replaceState(null, "", `#${p.name.toLowerCase()}`); setPage(p); }}>
                   <p.icon size={18} />
-                  <span className="label">{p.name}</span>
+                  <span className="nav-label">{p.name}</span>
                 </a>
               ))}
             </div>
@@ -56,23 +57,33 @@ function Shell({ apiKey, signOut }: { apiKey: string; signOut: () => void }) {
           <button className="nav-button" onClick={toggle} title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}>
             {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
-            <span className="label">Collapse</span>
+            <span className="nav-label">Collapse</span>
           </button>
           <button className="nav-button" onClick={signOut} title="Sign out">
             <LogOut size={18} />
-            <span className="label">Sign out</span>
+            <span className="nav-label">Sign out</span>
           </button>
         </div>
       </aside>
-      <main>
-        <header className="page-head">
-          <h1><page.icon size={22} />{page.name}</h1>
-          <p>{page.about}</p>
+      <div className="content">
+        <header className="topbar">
+          <nav aria-label="Breadcrumb" className="crumbs">
+            <span>{page.group}</span>
+            <ChevronRight size={14} aria-hidden />
+            <span aria-current="page">{page.name}</span>
+          </nav>
+          <span className="live">{page.name !== "Funnels" && <span className="live-dot" />}{page.refresh}</span>
         </header>
-        {page.name === "Ops" ? <Ops apiKey={apiKey} signOut={signOut} />
-          : page.name === "Funnels" ? <Funnels apiKey={apiKey} signOut={signOut} />
-          : <Product view={page.name as View} apiKey={apiKey} signOut={signOut} />}
-      </main>
+        <main>
+          <header className="page-head">
+            <h1>{page.name}</h1>
+            <p>{page.about}</p>
+          </header>
+          {page.name === "Ops" ? <Ops apiKey={apiKey} signOut={signOut} />
+            : page.name === "Funnels" ? <Funnels apiKey={apiKey} signOut={signOut} />
+            : <Product view={page.name as View} apiKey={apiKey} signOut={signOut} />}
+        </main>
+      </div>
     </div>
   );
 }

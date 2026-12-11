@@ -1,3 +1,4 @@
+import { CalendarDays, CalendarRange, Magnet, MonitorSmartphone, Repeat, ShieldCheck, Sun, Timer, UserCheck, UserPlus, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Unauthorized } from "./api";
 import { Chart, type Series } from "./Chart";
@@ -191,10 +192,10 @@ function Views({ data }: { data: Loaded }) {
     return (
       <>
         <div className="tiles">
-          <Tile label="Total users" value={num(s.total_users)} note="Everyone ever seen" />
-          <Tile label="New users" value={num(s.new_users)} note="In this range" />
-          <Tile label="Active users" value={num(s.active_users)} note="In this range" />
-          <Tile label="Monthly active (MAU)" value={num(s.mau)} note="Last 30 days" />
+          <Tile label="Total users" icon={Users} value={num(s.total_users)} note="Everyone ever seen" />
+          <Tile label="New users" icon={UserPlus} value={num(s.new_users)} note="In this range" />
+          <Tile label="Active users" icon={UserCheck} value={num(s.active_users)} note="In this range" />
+          <Tile label="Monthly active (MAU)" icon={CalendarDays} value={num(s.mau)} note="Last 30 days" />
         </div>
         <div className="two">
           <Chart title="New users" kind="bar" series={charts.newUsers} format={num} {...range} />
@@ -216,13 +217,13 @@ function Views({ data }: { data: Loaded }) {
     return (
       <>
         <div className="tiles">
-          <Tile label="Daily active (DAU)" value={num(s.dau)} note="Today so far" />
-          <Tile label="Weekly active (WAU)" value={num(s.wau)} note="Last 7 days" />
-          <Tile label="Monthly active (MAU)" value={num(s.mau)} note="Last 30 days" />
-          <Tile label="Stickiness" value={percent(s.stickiness)} note="Average DAU ÷ MAU" />
-          <Tile label="Sessions" value={num(s.sessions)} note={s.active_users ? `${decimal(s.sessions / s.active_users)} per active user` : undefined} />
-          <Tile label="Median session" value={duration(length)} note="Latest period" />
-          <Tile label="Crash-free users" value={percent(s.crash_free_users)} note={`${num(s.crashed_users)} had a crash`} />
+          <Tile label="Daily active (DAU)" icon={Sun} value={num(s.dau)} note="Today so far" />
+          <Tile label="Weekly active (WAU)" icon={CalendarRange} value={num(s.wau)} note="Last 7 days" />
+          <Tile label="Monthly active (MAU)" icon={CalendarDays} value={num(s.mau)} note="Last 30 days" />
+          <Tile label="Stickiness" icon={Magnet} value={percent(s.stickiness)} note="Average DAU ÷ MAU" />
+          <Tile label="Sessions" icon={MonitorSmartphone} value={num(s.sessions)} note={s.active_users ? `${decimal(s.sessions / s.active_users)} per active user` : undefined} />
+          <Tile label="Median session" icon={Timer} value={duration(length)} note="Latest period" />
+          <Tile label="Crash-free users" icon={ShieldCheck} value={percent(s.crash_free_users)} note={`${num(s.crashed_users)} had a crash`} />
         </div>
         <div className="two">
           <Chart title="Active users" kind="line" series={charts.active} format={num} {...range} />
@@ -247,7 +248,7 @@ function Views({ data }: { data: Loaded }) {
     <>
       <div className="tiles">
         {r.days.map((n) => (
-          <Tile key={n} label={`Day ${n} retention`} value={percent(at(n))} note={at(n) == null ? "Not enough history yet" : undefined} />
+          <Tile key={n} label={`Day ${n} retention`} icon={Repeat} value={percent(at(n))} note={at(n) == null ? "Not enough history yet" : undefined} />
         ))}
       </div>
       <Chart title="Retention curve" kind="line" series={charts.curve} format={percentValue} numeric
