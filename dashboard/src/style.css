@@ -144,15 +144,43 @@ input.narrow { width: 130px; }
 .count { color: var(--muted); font-size: 13px; font-weight: 400; }
 .scroll.tall { max-height: 640px; }
 table.left th, table.left td { text-align: left; }
-table.left td.chev, table.left th:first-child { width: 28px; padding-right: 0; color: var(--muted); }
 tr.clickable { cursor: pointer; }
-td.props { max-width: 360px; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; }
-button.link { border: 0; padding: 0; background: none; color: var(--accent); font-weight: 400; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+tr.clickable:focus-visible { outline-offset: -2px; }
+tr[aria-selected="true"] td { background: var(--accent-soft); }
+tr[aria-selected="true"] td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+td.props { max-width: 220px; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; }
+td.who { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+button.link { display: block; margin-top: 6px; border: 0; padding: 0; background: none; color: var(--accent); font-weight: 400; }
 button.link:hover:not(:disabled) { background: none; text-decoration: underline; }
-tr.detail td { background: var(--page); white-space: normal; }
-tr.detail dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0 0 10px; }
-tr.detail dt { color: var(--muted); }
-tr.detail dd { margin: 0; overflow-wrap: anywhere; }
-tr.detail pre { margin: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface);
-  font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; overflow: auto; max-height: 240px; }
+.badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
+  background: var(--accent); color: #fff; font-size: 12px; font-weight: 600; }
+
+/* 70% list, 30% details */
+.split { display: grid; grid-template-columns: minmax(0, 7fr) minmax(260px, 3fr); gap: 20px; align-items: start; } /* 70/30, but never a panel narrower than 260px */
+.detail-panel { position: sticky; top: 80px; max-height: calc(100vh - 100px); overflow: auto; }
+.detail-panel h2 { align-items: flex-start; }
+.detail-panel h2 button { flex: none; white-space: nowrap; }
+.split th, .split td { padding: 9px 10px; }
+.detail-name { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.detail-panel h3 { margin: 18px 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.detail-panel dl { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px 12px; margin: 0; }
+.detail-panel dt { color: var(--muted); }
+.detail-panel dd { margin: 0; overflow-wrap: anywhere; }
+.detail-panel dd small { display: block; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.detail-panel dl.props-list { display: block; border: 1px solid var(--border); border-radius: 10px; }
+.props-list > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--grid); }
+.props-list > div:last-child { border-bottom: 0; }
+.mono { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.detail-panel pre { margin: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--page);
+  font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; overflow: auto; max-height: 220px; }
+.detail-empty { display: grid; justify-items: center; gap: 8px; padding: 48px 16px; color: var(--muted); text-align: center; }
+.detail-empty p { margin: 0; }
+@media (max-width: 1000px) {
+  .split { grid-template-columns: minmax(0, 1fr); }
+  .detail-panel { position: static; max-height: none; }
+}
 .more { display: flex; justify-content: center; padding-top: 14px; }
+.id-row { display: flex; align-items: center; gap: 6px; }
+button.icon { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px;
+  background: none; color: var(--muted); }
+button.icon:hover:not(:disabled) { background: var(--hover); color: var(--text); }
