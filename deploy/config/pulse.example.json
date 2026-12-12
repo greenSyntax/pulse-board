@@ -16,6 +16,5 @@
   "notify": [
     { "type": "ntfy", "url": "${ALERT_WEBHOOK_URL}" }
   ],
-  "disk_path": "/pgdata",
-  "disk_project": 1
+  "disk_path": "/pgdata"
 }

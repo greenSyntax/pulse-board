@@ -1,21 +1,25 @@
 import { Fragment, StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Activity, ChevronRight, Filter, KeyRound, ListTree, LogOut, MousePointerClick, PanelLeftClose, PanelLeftOpen, Repeat, Server, Smartphone, TrendingUp,
+  Activity, ChevronRight, Cpu, Filter, KeyRound, ListTree, LogOut, MousePointerClick, PanelLeftClose, PanelLeftOpen, Repeat, Route, Server, Smartphone, TrendingUp,
   type LucideIcon,
 } from "lucide-react";
 import "./scope";
 import { setActiveApp } from "./scope";
 import { Apps, CreateApp, type Project } from "./apps";
+import { Endpoints } from "./endpoints";
 import { Events } from "./events";
 import { Funnels } from "./funnels";
+import { Infra } from "./infra";
 import { Ops } from "./ops";
 import { Product, type View } from "./product";
 import { Loader } from "./ui";
 import "./fonts/fonts.css";
 import "./style.css";
 
-type Page = { name: "Growth" | "Engagement" | "Retention" | "Funnels" | "Events" | "Ops" | "Apps"; icon: LucideIcon; about: string; group: string; refresh: string };
+type Page = { name: "Growth" | "Engagement" | "Retention" | "Funnels" | "Events" | "API Health" | "API Endpoints" | "Infra" | "Apps"; icon: LucideIcon; about: string; group: string; refresh: string };
+
+const slug = (name: string) => name.toLowerCase().replace(/\s+/g, "-");
 
 const PAGES: Page[] = [
   { name: "Growth", icon: TrendingUp, about: "Active people, new people and where they come from", group: "Product", refresh: "Refreshes every 5 min" },
@@ -24,7 +28,9 @@ const PAGES: Page[] = [
   { name: "Funnels", icon: Filter, about: "Where people drop off between steps", group: "Product", refresh: "Runs when you open a funnel" },
   { name: "Events", icon: ListTree, about: "Search the raw events your apps send", group: "Product", refresh: "Updates when you search" },
   { name: "Apps", icon: Smartphone, about: "Your apps and the platforms (iOS, Android, desktop, backend) that send their data", group: "Settings", refresh: "Keys are shown once" },
-  { name: "Ops", icon: Server, about: "API traffic, errors, latency and the database", group: "System", refresh: "Refreshes every minute" },
+  { name: "API Health", icon: Server, about: "API traffic, errors, latency and the database", group: "Application", refresh: "Refreshes every minute" },
+  { name: "API Endpoints", icon: Route, about: "Every API route with its HTTP verb, traffic and response times", group: "Application", refresh: "Refreshes every minute" },
+  { name: "Infra", icon: Cpu, about: "CPU health: usage, temperature, memory and storage of the server", group: "Application", refresh: "Refreshes every minute" },
 ];
 
 type Scope = { projects: Project[]; appId: number; select: (id: number) => void; reload: () => Promise<void> };
@@ -33,8 +39,17 @@ function Shell({ apiKey, signOut, scope }: { apiKey: string; signOut: () => void
   const [creating, setCreating] = useState(false);
   const [page, setPage] = useState<Page>(() => {
     const saved = location.hash.slice(1);
-    return PAGES.find((p) => p.name.toLowerCase() === saved) ?? PAGES[0];
+    return PAGES.find((p) => slug(p.name) === saved) ?? PAGES[0];
   });
+  // Pages elsewhere (such as a chart's "See events") navigate by changing the hash.
+  useEffect(() => {
+    const onHash = () => {
+      const next = PAGES.find((p) => slug(p.name) === location.hash.slice(1));
+      if (next) setPage(next);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem("pulse.nav") === "collapsed");
   const toggle = () => {
     localStorage.setItem("pulse.nav", collapsed ? "open" : "collapsed");
@@ -67,9 +82,9 @@ function Shell({ apiKey, signOut, scope }: { apiKey: string; signOut: () => void
             <div key={g} className="nav-group">
               <div className="nav-heading nav-label">{g}</div>
               {PAGES.filter((p) => p.group === g).map((p) => (
-                <a key={p.name} href={`#${p.name.toLowerCase()}`} title={p.name}
+                <a key={p.name} href={`#${slug(p.name)}`} title={p.name}
                   aria-current={p.name === page.name ? "page" : undefined}
-                  onClick={(e) => { e.preventDefault(); history.replaceState(null, "", `#${p.name.toLowerCase()}`); setPage(p); }}>
+                  onClick={(e) => { e.preventDefault(); history.replaceState(null, "", `#${slug(p.name)}`); setPage(p); }}>
                   <p.icon size={18} />
                   <span className="nav-label">{p.name}</span>
                 </a>
@@ -111,7 +126,9 @@ function Shell({ apiKey, signOut, scope }: { apiKey: string; signOut: () => void
             {page.name === "Apps" ? (
               <Apps apiKey={apiKey} signOut={signOut} owner={!!scope} activeId={scope?.appId ?? 0} projects={scope?.projects}
                 reload={scope?.reload ?? (async () => {})} select={scope?.select} startCreating={creating} doneCreating={() => setCreating(false)} />
-            ) : page.name === "Ops" ? <Ops apiKey={apiKey} signOut={signOut} />
+            ) : page.name === "API Health" ? <Ops apiKey={apiKey} signOut={signOut} />
+              : page.name === "API Endpoints" ? <Endpoints apiKey={apiKey} signOut={signOut} />
+              : page.name === "Infra" ? <Infra apiKey={apiKey} signOut={signOut} />
               : page.name === "Funnels" ? <Funnels apiKey={apiKey} signOut={signOut} />
               : page.name === "Events" ? <Events apiKey={apiKey} signOut={signOut} />
               : <Product view={page.name as View} apiKey={apiKey} signOut={signOut} />}

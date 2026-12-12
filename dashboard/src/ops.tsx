@@ -83,7 +83,6 @@ export function Ops({ apiKey, signOut }: { apiKey: string; signOut: () => void }
         { title: "Redis memory (MB)", series: infra("redis.memory_mb", "--s1"), format: num },
         { title: "MongoDB connections", series: infra("mongo.connections", "--s1"), format: num },
         { title: "MongoDB resident memory (MB)", series: infra("mongo.memory_mb", "--s1"), format: num },
-        { title: "Pulse disk used (%)", series: infra("host.disk_used_pct", "--s1"), format: num, max: 100 },
       ].filter((c) => c.series.length > 0),
     };
   }, [data]);

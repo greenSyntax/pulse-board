@@ -1,17 +1,17 @@
-import { KeyRound, Plus, RefreshCw } from "lucide-react";
+import { KeyRound, Pencil, Plus, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Unauthorized } from "./api";
 import { CopyIcon, Loader } from "./ui";
 
 export type Source = { id: number; name: string; platform: string; key_prefix: string; created_at: string };
-export type Project = { id: number; name: string; timezone: string; platforms: number; sources: Source[] };
+export type Project = { id: number; name: string; description: string; timezone: string; platforms: number; sources: Source[] };
 type Issued = { platform: string; key: string };
 
 // Product pages (Growth ... Events) read what iOS, Android, Web and Desktop send; Ops reads what Backend sends.
 export const PLATFORMS: [string, string, string][] = [
   ["ios", "iOS", "Product"], ["android", "Android", "Product"], ["web", "Web", "Product"], ["desktop", "Desktop", "Product"],
-  ["backend", "Backend", "Ops"],
+  ["backend", "Backend", "API Health"],
 ];
 const label = (p: string) => PLATFORMS.find(([v]) => v === p)?.[1] ?? p;
 const day = (iso: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso));
@@ -72,6 +72,7 @@ export function CreateApp({ apiKey, signOut, first, onDone, onCancel }:
   { apiKey: string; signOut: () => void; first: boolean; onDone: (p: Project) => void; onCancel?: () => void }) {
   const call = useCall(apiKey, signOut);
   const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
   const [timezone, setTimezone] = useState(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
   const [chosen, setChosen] = useState<string[]>(["ios", "backend"]);
   const [busy, setBusy] = useState(false);
@@ -81,8 +82,8 @@ export function CreateApp({ apiKey, signOut, first, onDone, onCancel }:
   const submit = async () => {
     setBusy(true); setError("");
     try {
-      const { data } = await call("projects", { method: "POST", body: JSON.stringify({ name, timezone }) });
-      const project: Project = { ...data, sources: [], platforms: 0 };
+      const { data } = await call("projects", { method: "POST", body: JSON.stringify({ name, timezone, description }) });
+      const project: Project = { description: "", ...data, sources: [], platforms: 0 };
       const keys: Issued[] = [];
       for (const p of chosen) {
         try {
@@ -124,9 +125,12 @@ export function CreateApp({ apiKey, signOut, first, onDone, onCancel }:
           <datalist id="zones">{zones().map((z) => <option key={z} value={z} />)}</datalist>
         </label>
       </div>
+      <label className="wide">Description <small>(optional)</small>
+        <textarea value={description} maxLength={300} rows={2} placeholder="What this app is, for your team" onChange={(e) => setDescription(e.target.value)} />
+      </label>
       <p className="hint">The time zone decides where a day starts. It cannot be changed once the app has data.</p>
       <PlatformPicker chosen={chosen} toggle={(p) => setChosen((c) => (c.includes(p) ? c.filter((x) => x !== p) : [...c, p]))} />
-      <p className="hint">Each platform gets its own key. Product pages show data from iOS, Android, Web and Desktop; Ops shows data from Backend.</p>
+      <p className="hint">Each platform gets its own key. Product pages show data from iOS, Android, Web and Desktop; API Health shows data from Backend.</p>
       {error && <p className="error">{error}</p>}
       <div className="actions">
         <button className="primary" disabled={busy || !name.trim()} onClick={submit}><Plus size={14} /> {busy ? "Creating…" : "Create app"}</button>
@@ -142,6 +146,13 @@ function AppCard({ project, active, call, reload, select, issue }:
   const have = project.sources.map((s) => s.platform);
   const missing = PLATFORMS.filter(([v]) => !have.includes(v));
   const [adding, setAdding] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState(project.name);
+  const [about, setAbout] = useState(project.description);
+  const save = () => run(async () => {
+    await call(`projects/${project.id}`, { method: "PATCH", body: JSON.stringify({ name: title, description: about }) });
+    setEditing(false);
+  });
 
   const run = async (fn: () => Promise<void>) => {
     setError("");
@@ -162,11 +173,32 @@ function AppCard({ project, active, call, reload, select, issue }:
 
   return (
     <section className="card app-card">
-      <h2>
-        <span>{project.name} {active && <span className="pill">Active</span>}</span>
-        {select && !active && <button onClick={() => select(project.id)}>Open</button>}
-      </h2>
-      <p className="hint">Time zone {project.timezone}</p>
+      {editing ? (
+        <div className="app-form">
+          <div className="fields">
+            <label>Title<input value={title} maxLength={60} autoFocus onChange={(e) => setTitle(e.target.value)} /></label>
+          </div>
+          <label className="wide">Description
+            <textarea value={about} maxLength={300} rows={2} onChange={(e) => setAbout(e.target.value)} />
+          </label>
+          <div className="actions">
+            <button className="primary" disabled={!title.trim()} onClick={save}>Save</button>
+            <button onClick={() => { setEditing(false); setTitle(project.name); setAbout(project.description); }}>Cancel</button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <h2>
+            <span>{project.name} {active && <span className="pill">Active</span>}</span>
+            <span className="row-actions">
+              {select && !active && <button onClick={() => select(project.id)}>Open</button>}
+              {project.id > 0 && <button onClick={() => setEditing(true)}><Pencil size={14} /> Edit</button>}
+            </span>
+          </h2>
+          {project.description && <p className="description">{project.description}</p>}
+          {project.timezone && <p className="hint">Time zone {project.timezone}</p>}
+        </>
+      )}
       {error && <p className="error">{error}</p>}
       {project.sources.length === 0 ? <p className="empty">No platforms yet.</p> : (
         <div className="scroll">
@@ -176,7 +208,7 @@ function AppCard({ project, active, call, reload, select, issue }:
               {project.sources.map((s) => (
                 <tr key={s.id}>
                   <td>{label(s.platform)}</td>
-                  <td>{s.platform === "backend" ? "Ops" : "Product"}</td>
+                  <td>{s.platform === "backend" ? "API Health" : "Product"}</td>
                   <td><code className="mono">{s.key_prefix}…</code></td>
                   <td>{day(s.created_at)}</td>
                   <td><button onClick={() => rotate(s)} title="Revoke the current key and make a new one"><RefreshCw size={14} /> New key</button></td>
@@ -215,7 +247,7 @@ export function Apps({ apiKey, signOut, owner, activeId, projects, reload, selec
 
   const loadOwn = useCallback(async () => {
     if (owner) return;
-    try { setOwn([{ id: 0, name: "This app", timezone: "", platforms: 0, sources: (await call("apps")).data }]); }
+    try { setOwn([{ id: 0, name: "This app", description: "", timezone: "", platforms: 0, sources: (await call("apps")).data }]); }
     catch (e) { if (!(e instanceof Unauthorized)) setError((e as Error).message); }
   }, [owner, call]);
   useEffect(() => { loadOwn(); }, [loadOwn]);
@@ -229,6 +261,12 @@ export function Apps({ apiKey, signOut, owner, activeId, projects, reload, selec
       {owner && actions && createPortal(
         <button className="primary" onClick={() => { setCreating(true); setIssued(undefined); }}><Plus size={16} aria-hidden="true" /> Create App</button>,
         actions,
+      )}
+      {!owner && (
+        <p className="note-line">
+          You are signed in with a read key, so you can see this app only. To create apps and switch between them, sign out and sign in with
+          the owner key (<code>PULSE_OWNER_KEY</code> in <code>deploy/.env</code> on the server).
+        </p>
       )}
       {error && <p className="error">{error}</p>}
       {issued && <KeysCard title={issued.title} keys={issued.keys} onDone={() => setIssued(undefined)} />}

@@ -187,3 +187,24 @@ func TestOwnerKey(t *testing.T) {
 		t.Error("a short owner key must be ignored")
 	}
 }
+
+func TestHostParsers(t *testing.T) {
+	a, ok := parseCPU("cpu  100 0 100 700 100 0 0 0 0 0\ncpu0 1 2 3 4\n")
+	if !ok || a.total != 1000 || a.idle != 800 {
+		t.Fatalf("parseCPU = %+v %v", a, ok)
+	}
+	b, _ := parseCPU("cpu  200 0 200 1400 200 0 0 0 0 0\n")
+	if pct, ok := cpuPercent(a, b); !ok || pct < 19.9 || pct > 20.1 {
+		t.Errorf("cpuPercent = %v %v, want 20", pct, ok)
+	}
+	if _, ok := cpuPercent(a, a); ok {
+		t.Error("no elapsed time must not give a percentage")
+	}
+	if _, ok := parseCPU("nonsense"); ok {
+		t.Error("bad /proc/stat accepted")
+	}
+	total, avail, ok := parseMeminfo("MemTotal:        4096000 kB\nMemFree: 1 kB\nMemAvailable:    1024000 kB\n")
+	if !ok || total != 4000 || avail != 1000 {
+		t.Errorf("parseMeminfo = %v %v %v", total, avail, ok)
+	}
+}

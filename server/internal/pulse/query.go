@@ -179,8 +179,16 @@ func opsUptime(ctx context.Context, db *pgxpool.Pool, project int, w window) ([]
 func opsInfra(ctx context.Context, db *pgxpool.Pool, project int, w window) ([]map[string]any, error) {
 	return rows(ctx, db, `
 		SELECT target, metric, time_bucket($4::interval, ts, $5) AS ts, avg(value)::float8 AS value
-		FROM infra_metrics WHERE project_id = $1 AND ts >= $2 AND ts < $3 AND metric NOT LIKE 'db.op.%'
+		FROM infra_metrics WHERE project_id = $1 AND ts >= $2 AND ts < $3 AND metric NOT LIKE 'db.op.%' AND metric NOT LIKE 'host.%'
 		GROUP BY 1, 2, 3 ORDER BY 1, 2, 3 LIMIT 20000`, project, w.From, w.To, "1 "+w.Interval, w.loc.String())
+}
+
+// opsHost is the server's own health (see hostmetrics.go), for the Infra page.
+func opsHost(ctx context.Context, db *pgxpool.Pool, project int, w window) ([]map[string]any, error) {
+	return rows(ctx, db, `
+		SELECT metric, time_bucket($4::interval, ts, $5) AS ts, avg(value)::float8 AS value
+		FROM infra_metrics WHERE project_id = $1 AND ts >= $2 AND ts < $3 AND metric LIKE 'host.%'
+		GROUP BY 1, 2 ORDER BY 1, 2 LIMIT 20000`, project, w.From, w.To, "1 "+w.Interval, w.loc.String())
 }
 
 func opsDbOps(ctx context.Context, db *pgxpool.Pool, project int, w window) ([]map[string]any, error) {

@@ -1,5 +1,5 @@
-import { CalendarDays, CalendarRange, Magnet, MonitorSmartphone, Repeat, Sun, Timer, UserCheck, UserPlus, Users } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { CalendarRange, ChevronDown, ChevronUp, Magnet, MonitorSmartphone, Repeat, SlidersHorizontal, Sun, Timer, UserCheck, UserPlus, Users, X } from "lucide-react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Unauthorized } from "./api";
 import { Chart, type Series } from "./Chart";
@@ -9,7 +9,7 @@ export type View = "Growth" | "Engagement" | "Retention";
 
 interface MetricSeries { key: string; points: [string, number | null][] }
 interface Summary {
-  dau: number; wau: number; mau: number; stickiness: number | null; total_users: number; new_users: number;
+  dau: number; wau: number; mau: number; avg_daily_active: number; stickiness: number | null; total_users: number; new_users: number;
   active_users: number; sessions: number; crashed_users: number; crash_free_users: number | null;
 }
 interface Retention {
@@ -94,6 +94,13 @@ export function Product({ view, apiKey, signOut }: { view: View; apiKey: string;
   const [data, setData] = useState<Loaded>();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [showFilters, setShowFilters] = useState(() => localStorage.getItem("pulse.product.filters") === "shown");
+  const toggleFilters = () => {
+    localStorage.setItem("pulse.product.filters", showFilters ? "hidden" : "shown");
+    setShowFilters(!showFilters);
+  };
+  const activeCount = (platform ? 1 : 0) + (interval ? 1 : 0) + (mode !== "classic" ? 1 : 0);
+  const clear = () => { setPlatform(""); setInterval_(""); setMode("classic"); };
 
   const allowed = (g: string) => days >= { day: 1, week: 14, month: 60 }[g]!;
   // Cohorts read better by week; everything else by day, or coarser for long ranges.
@@ -127,31 +134,41 @@ export function Product({ view, apiKey, signOut }: { view: View; apiKey: string;
             <option value={365}>Last 12 months</option>
           </select>
         </label>
-        <label>
-          {view === "Retention" ? "Cohorts" : "Group by"}
-          <select value={effective} onChange={(e) => setInterval_(e.target.value)}>
-            <option value="day">Daily</option>
-            <option value="week" disabled={!allowed("week")}>Weekly</option>
-            <option value="month" disabled={!allowed("month")}>Monthly</option>
-          </select>
-        </label>
-        <label>
-          Platform
-          <select value={platform} onChange={(e) => setPlatform(e.target.value)}>
-            <option value="">All</option>
-            {["ios", "android", "web", "desktop"].map((p) => <option key={p} value={p}>{NAMES[p]}</option>)}
-          </select>
-        </label>
-        {view === "Retention" && (
+        <button onClick={toggleFilters} aria-expanded={showFilters} aria-controls="product-filters">
+          <SlidersHorizontal size={14} /> Filters
+          {activeCount > 0 && <span className="badge">{activeCount}</span>}
+          {showFilters ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+        </button>
+      </div>, actions)}
+      {showFilters && (
+        <div className="filters left card" id="product-filters">
           <label>
-            Counts as retained
-            <select value={mode} onChange={(e) => setMode(e.target.value)}>
-              <option value="classic">Active on day N</option>
-              <option value="unbounded">Active on day N or later</option>
+            Platform
+            <select value={platform} onChange={(e) => setPlatform(e.target.value)}>
+              <option value="">All</option>
+              {["ios", "android", "web", "desktop"].map((p) => <option key={p} value={p}>{NAMES[p]}</option>)}
             </select>
           </label>
-        )}
-      </div>, actions)}
+          <label>
+            {view === "Retention" ? "Cohorts" : "Group by"}
+            <select value={effective} onChange={(e) => setInterval_(e.target.value)}>
+              <option value="day">Daily</option>
+              <option value="week" disabled={!allowed("week")}>Weekly</option>
+              <option value="month" disabled={!allowed("month")}>Monthly</option>
+            </select>
+          </label>
+          {view === "Retention" && (
+            <label>
+              Counts as retained
+              <select value={mode} onChange={(e) => setMode(e.target.value)}>
+                <option value="classic">Active on day N</option>
+                <option value="unbounded">Active on day N or later</option>
+              </select>
+            </label>
+          )}
+          {activeCount > 0 && <button onClick={clear}><X size={14} /> Clear</button>}
+        </div>
+      )}
       {error && <p className="error">Could not refresh: {error}</p>}
       {/* Never draw one tab's data in another while the new data loads. */}
       {!data || data.view !== view
@@ -164,7 +181,7 @@ export function Product({ view, apiKey, signOut }: { view: View; apiKey: string;
   );
 }
 
-function Views({ data }: { data: Loaded }) {
+function ViewBody({ data, picked, onPick }: { data: Loaded; picked?: string; onPick: (t: string) => void }) {
   const s = data.summary!;
   // Half a period of room, so the first and last bars are not cut off.
   const pad = { day: 12, week: 84, month: 360 }[data.interval]! * 3600_000;
@@ -173,6 +190,8 @@ function Views({ data }: { data: Loaded }) {
     to: new Date(Date.parse(data.to) + pad).toISOString(),
     axisTime: shortDate,
     formatTime: asPeriod[data.interval],
+    onSelect: onPick,
+    selected: picked,
   };
 
   const charts = useMemo(() => {
@@ -204,7 +223,6 @@ function Views({ data }: { data: Loaded }) {
           <Tile label="Total users" icon={Users} value={num(s.total_users)} note="Everyone ever seen" />
           <Tile label="New users" icon={UserPlus} value={num(s.new_users)} note="In this range" />
           <Tile label="Active users" icon={UserCheck} value={num(s.active_users)} note="In this range" />
-          <Tile label="Monthly active (MAU)" icon={CalendarDays} value={num(s.mau)} note="Last 30 days" />
         </div>
         <div className="two">
           <Chart title="New users" kind="bar" series={charts.newUsers} format={num} {...range} />
@@ -226,10 +244,10 @@ function Views({ data }: { data: Loaded }) {
     return (
       <>
         <div className="tiles">
-          <Tile label="Daily active (DAU)" icon={Sun} value={num(s.dau)} note="Today so far" />
-          <Tile label="Weekly active (WAU)" icon={CalendarRange} value={num(s.wau)} note="Last 7 days" />
-          <Tile label="Monthly active (MAU)" icon={CalendarDays} value={num(s.mau)} note="Last 30 days" />
-          <Tile label="Stickiness" icon={Magnet} value={percent(s.stickiness)} note="Average DAU ÷ MAU" />
+          <Tile label="Active users" icon={UserCheck} value={num(s.active_users)} note="In this range" />
+          <Tile label="Avg daily active" icon={CalendarRange} value={num(Math.round(s.avg_daily_active))} note="Per day, in this range" />
+          <Tile label="Active today" icon={Sun} value={num(s.dau)} note="Today so far" />
+          <Tile label="Stickiness" icon={Magnet} value={percent(s.stickiness)} note="Avg daily active ÷ active users" />
           <Tile label="Sessions" icon={MonitorSmartphone} value={num(s.sessions)} note={s.active_users ? `${decimal(s.sessions / s.active_users)} per active user` : undefined} />
           <Tile label="Median session" icon={Timer} value={duration(length)} note="Latest period" />
         </div>
@@ -287,5 +305,77 @@ function Views({ data }: { data: Loaded }) {
         )}
       </section>
     </>
+  );
+}
+
+
+type Section = { title: string; rows: [string, string][] };
+
+// Everything already loaded for one period, so a click costs no extra request.
+function detailFor(data: Loaded, t: string): Section[] {
+  const at = (list: MetricSeries[] | undefined) =>
+    (list ?? []).map((x) => [x.key, x.points.find((p) => p[0] === t)?.[1] ?? null] as [string, number | null]);
+  const one = (list: MetricSeries[] | undefined) => at(list)[0]?.[1] ?? null;
+  const split = (title: string, list: MetricSeries[] | undefined, name: (k: string) => string): Section => {
+    const rows = at(list).filter((r): r is [string, number] => (r[1] ?? 0) > 0).sort((a, b) => b[1] - a[1]);
+    const sum = rows.reduce((n, r) => n + r[1], 0);
+    return { title, rows: rows.map(([k, v]) => [name(k), `${num(v)}${sum ? ` · ${Math.round((v / sum) * 100)}%` : ""}`]) };
+  };
+  const m = data.metrics;
+  if (data.view === "Growth") {
+    return [
+      { title: "People", rows: [["New users", num(one(m.all) ?? 0)]] },
+      split("New users by platform", m.byPlatform, (k) => NAMES[k] ?? k),
+      split("New users by channel", m.byChannel, (k) => NAMES[k] ?? k),
+      split("New users by country", m.byCountry, (k) => (k === "unknown" ? "Unknown" : k)),
+    ];
+  }
+  const sessions = one(m.sessions), perUser = one(m.perUser), length = one(m.length);
+  return [{
+    title: "Activity",
+    rows: [
+      ["Active users", num(one(m.active) ?? 0)],
+      ["Sessions", num(sessions ?? 0)],
+      ["Sessions per user", perUser == null ? "–" : decimal(perUser)],
+      ["Median session", duration(length)],
+    ],
+  }];
+}
+
+function Views({ data }: { data: Loaded }) {
+  const [picked, setPicked] = useState<string>();
+  // A different view or interval has different points, so forget the selection.
+  useEffect(() => setPicked(undefined), [data.view, data.interval]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPicked(undefined);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const sections = picked && data.view !== "Retention" ? detailFor(data, picked) : undefined;
+  const body = <ViewBody data={data} picked={picked} onPick={setPicked} />;
+  if (!sections || !picked) return body;
+  return (
+    <div className="split">
+      <div className="view-col">{body}</div>
+      <aside className="card detail-panel" aria-label="Selected period">
+        <h2>
+          <span>{asPeriod[data.interval](picked)}</span>
+          <button className="icon" onClick={() => setPicked(undefined)} title="Close (Esc)" aria-label="Close details"><X size={14} /></button>
+        </h2>
+        {sections.map((s) => (
+          <section key={s.title}>
+            <h3>{s.title}</h3>
+            {s.rows.length === 0 ? <p className="empty">None in this period.</p> : (
+              <dl>{s.rows.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}</dl>
+            )}
+          </section>
+        ))}
+        {data.interval === "day" && (
+          <button onClick={() => { sessionStorage.setItem("pulse.events.date", picked.slice(0, 10)); location.hash = "#events"; }}>
+            See events from this day
+          </button>
+        )}
+      </aside>
+    </div>
   );
 }

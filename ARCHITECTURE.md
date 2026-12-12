@@ -147,7 +147,7 @@ Every metric accepts `range` (`from`, `to`), `interval` (`day` | `week` | `month
 
 | Area | Metric | How it is measured |
 | --- | --- | --- |
-| Active users | DAU, WAU, MAU, stickiness | distinct `distinct_id` with any event in the day / 7 days / 30 days; stickiness = DAU ÷ MAU |
+| Active users | active users in the range, average daily active, active today, stickiness | distinct people with any event in the selected range; stickiness = average daily active (from the first active day in the range) ÷ active users in the range. DAU, WAU and MAU stay in the summary API as rolling windows ending on the range end |
 | Acquisition | Installs | first `app_installed` event per device (SDK fires it on first launch; iOS and Android expose no real install event) |
 | | Uninstalls | no client can report its own removal. Two signals: (1) your backend reports push tokens rejected by APNs (410) or FCM (`UNREGISTERED`) via `POST /v1/signals/uninstall`; (2) an inactivity fallback, user with no event for 30 days counts as churned. The dashboard labels which one it shows |
 | | Organic vs paid | iOS: AdServices attribution token (Apple Search Ads); Android: Play Install Referrer (`utm_*`); web: UTM params and referrer. Anything with a paid campaign = paid, else organic |

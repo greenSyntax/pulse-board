@@ -50,8 +50,13 @@ const summary = (p: Row["properties"]) => {
 
 export function Events({ apiKey, signOut }: { apiKey: string; signOut: () => void }) {
   const [days, setDays] = useState(DEFAULT_DAYS);
-  const [draft, setDraft] = useState<Filters>(EMPTY);
-  const [showFilters, setShowFilters] = useState(() => localStorage.getItem("pulse.events.filters") === "shown");
+  // A chart elsewhere can send you here for one day (see "See events from this day").
+  const [draft, setDraft] = useState<Filters>(() => {
+    const day = sessionStorage.getItem("pulse.events.date");
+    return day ? { ...EMPTY, date: day } : EMPTY;
+  });
+  useEffect(() => sessionStorage.removeItem("pulse.events.date"), []);
+  const [showFilters, setShowFilters] = useState(() => localStorage.getItem("pulse.events.filters") === "shown" || !!sessionStorage.getItem("pulse.events.date"));
   const [names, setNames] = useState<string[]>([]);
   const [rows, setRows] = useState<Row[]>([]);
   const [more, setMore] = useState(false);

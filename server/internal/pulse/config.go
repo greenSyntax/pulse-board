@@ -16,8 +16,8 @@ type Config struct {
 	Collectors []Collector `json:"collectors"`
 	Alerts     []Alert     `json:"alerts"`
 	Notify     []Notify    `json:"notify"`
-	DiskPath   string      `json:"disk_path"` // measured as host.disk_used_pct
-	DiskProj   int         `json:"disk_project"`
+	DiskPath   string      `json:"disk_path"`    // measured as host.disk_*; CPU, memory and temperature need no setting
+	DiskProj   int         `json:"disk_project"` // no longer used: host metrics are recorded for every app
 }
 
 type Probe struct {

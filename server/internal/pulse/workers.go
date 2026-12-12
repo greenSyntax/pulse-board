@@ -5,7 +5,6 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -42,19 +41,7 @@ func startWorkers(ctx context.Context, db *pgxpool.Pool, cfg Config) {
 		}
 		every(ctx, time.Duration(c.EverySeconds)*time.Second, collect)
 	}
-	if cfg.DiskPath != "" && cfg.DiskProj > 0 {
-		every(ctx, time.Minute, func(ctx context.Context) {
-			var st syscall.Statfs_t
-			if err := syscall.Statfs(cfg.DiskPath, &st); err != nil || st.Blocks == 0 {
-				slog.Warn("disk check failed", "path", cfg.DiskPath, "err", err)
-				return
-			}
-			used := float64(st.Blocks - st.Bfree)
-			saveMetrics(ctx, db, cfg.DiskProj, "pulse-host", map[string]float64{
-				"host.disk_used_pct": 100 * used / (used + float64(st.Bavail)),
-			})
-		})
-	}
+	startHostMetrics(ctx, db, cfg.DiskPath)
 	if len(cfg.Alerts) > 0 {
 		every(ctx, time.Minute, func(ctx context.Context) { evaluateAlerts(ctx, db, cfg, time.Now()) })
 	}

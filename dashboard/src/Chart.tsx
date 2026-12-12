@@ -25,6 +25,9 @@ interface Props {
   axisTime: (iso: string) => string;
   /** The x values are plain numbers (such as "day 7"), not times. */
   numeric?: boolean;
+  /** Called with the time of the bar or point nearest a click. The selected one is marked. */
+  onSelect?: (t: string) => void;
+  selected?: string;
 }
 
 const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -42,10 +45,13 @@ function useColorScheme() {
   return dark;
 }
 
-export function Chart({ title, kind, series, format, formatTime, max, from, to, axisTime, numeric }: Props) {
+export function Chart({ title, kind, series, format, formatTime, max, from, to, axisTime, numeric, onSelect, selected }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const [asTable, setAsTable] = useState(false);
   const dark = useColorScheme();
+  const pick = useRef(onSelect);
+  pick.current = onSelect;
+  const clickable = !!onSelect && !numeric;
   const empty = series.every((s) => s.points.length === 0);
 
   useEffect(() => {
@@ -79,23 +85,42 @@ export function Chart({ title, kind, series, format, formatTime, max, from, to, 
         axisLine: { lineStyle: { color: css("--axis") } },
       },
       yAxis: { type: "value", max, axisLabel: { ...text, formatter: (v: number) => format(v) }, splitLine: { lineStyle: { color: css("--grid") } } },
-      series: series.map((s) => ({
+      series: series.map((s, index) => ({
         name: s.name,
         type: kind,
         data: s.points,
         color: css(s.color),
+        ...(index === 0 && selected && clickable
+          ? { markLine: { silent: true, symbol: "none", label: { show: false },
+              lineStyle: { color: css("--accent"), width: 1.5, type: "dashed" }, data: [{ xAxis: Date.parse(selected) }] } }
+          : {}),
         ...(kind === "bar"
           ? { stack: "total", barMaxWidth: 24, itemStyle: { borderColor: css("--surface"), borderWidth: 1 } }
           : { lineStyle: { width: 2 }, symbol: "circle", symbolSize: 8, showAllSymbol: true, showSymbol: s.points.filter((p) => p[1] != null).length < 3 }),
       })),
     });
+    if (clickable) {
+      // A click anywhere in a column picks that column, not only a hit on the bar itself.
+      chart.getZr().on("click", (e: { offsetX: number; offsetY: number }) => {
+        if (!chart.containPixel("grid", [e.offsetX, e.offsetY])) return;
+        const x = (chart.convertFromPixel({ xAxisIndex: 0 }, [e.offsetX, e.offsetY]) as number[])[0];
+        let best: string | undefined;
+        let distance = Infinity;
+        for (const t of new Set(series.flatMap((s) => s.points.map((p) => String(p[0]))))) {
+          const d = Math.abs(Date.parse(t) - x);
+          if (d < distance) { best = t; distance = d; }
+        }
+        if (best) pick.current?.(best);
+      });
+      chart.getZr().setCursorStyle("pointer");
+    }
     const observer = new ResizeObserver(() => chart.resize());
     observer.observe(el.current);
     return () => {
       observer.disconnect();
       chart.dispose();
     };
-  }, [series, kind, format, formatTime, max, from, to, axisTime, numeric, asTable, empty, dark]);
+  }, [series, kind, format, formatTime, max, from, to, axisTime, numeric, asTable, empty, dark, selected, clickable]);
 
   const times = [...new Set(series.flatMap((s) => s.points.map((p) => p[0])))].sort((a, b) =>
     numeric ? Number(a) - Number(b) : String(b).localeCompare(String(a)),

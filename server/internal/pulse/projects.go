@@ -3,6 +3,7 @@ package pulse
 import (
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -10,13 +11,16 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+const maxDescription = 300
+
 type projectRow struct {
-	ID        int       `json:"id"`
-	Name      string    `json:"name"`
-	Timezone  string    `json:"timezone"`
-	CreatedAt time.Time `json:"created_at"`
-	Platforms int       `json:"platforms"`
-	Sources   []appRow  `json:"sources"`
+	ID          int       `json:"id"`
+	Name        string    `json:"name"`
+	Timezone    string    `json:"timezone"`
+	Description string    `json:"description"`
+	CreatedAt   time.Time `json:"created_at"`
+	Platforms   int       `json:"platforms"`
+	Sources     []appRow  `json:"sources"`
 }
 
 // projectRoutes lists and creates apps (a project is one app: Broco, Nemoo). Only the owner key
@@ -27,7 +31,7 @@ func projectRoutes(mux *http.ServeMux, db *pgxpool.Pool, keys *keyring) {
 			fail(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
-		rows, err := db.Query(r.Context(), `SELECT id, name, timezone, created_at FROM projects ORDER BY created_at, id`)
+		rows, err := db.Query(r.Context(), `SELECT id, name, timezone, description, created_at FROM projects ORDER BY created_at, id`)
 		if err != nil {
 			slog.Error("list projects failed", "err", err)
 			fail(w, http.StatusServiceUnavailable, "unavailable")
@@ -38,7 +42,7 @@ func projectRoutes(mux *http.ServeMux, db *pgxpool.Pool, keys *keyring) {
 		byID := map[int]int{}
 		for rows.Next() {
 			p := projectRow{Sources: []appRow{}}
-			if err := rows.Scan(&p.ID, &p.Name, &p.Timezone, &p.CreatedAt); err != nil {
+			if err := rows.Scan(&p.ID, &p.Name, &p.Timezone, &p.Description, &p.CreatedAt); err != nil {
 				slog.Error("list projects failed", "err", err)
 				fail(w, http.StatusServiceUnavailable, "unavailable")
 				return
@@ -82,8 +86,9 @@ func projectRoutes(mux *http.ServeMux, db *pgxpool.Pool, keys *keyring) {
 			return
 		}
 		var in struct {
-			Name     string `json:"name"`
-			Timezone string `json:"timezone"`
+			Name        string `json:"name"`
+			Timezone    string `json:"timezone"`
+			Description string `json:"description"`
 		}
 		if err := readBody(w, r, &in); err != nil {
 			fail(w, bodyStatus(err), err.Error())
@@ -94,10 +99,18 @@ func projectRoutes(mux *http.ServeMux, db *pgxpool.Pool, keys *keyring) {
 			fail(w, http.StatusBadRequest, "name must be 1 to 60 characters")
 			return
 		}
+		in.Description = strings.TrimSpace(in.Description)
+		if utf8.RuneCountInString(in.Description) > maxDescription {
+			fail(w, http.StatusBadRequest, "description must be at most 300 characters")
+			return
+		}
 		if in.Timezone == "" {
 			in.Timezone = "UTC"
 		}
 		id, err := CreateProject(r.Context(), db, in.Name, in.Timezone)
+		if err == nil && in.Description != "" {
+			_, err = db.Exec(r.Context(), `UPDATE projects SET description = $2 WHERE id = $1`, id, in.Description)
+		}
 		if err != nil {
 			if strings.HasPrefix(err.Error(), "unknown timezone") {
 				fail(w, http.StatusBadRequest, err.Error())
@@ -107,6 +120,47 @@ func projectRoutes(mux *http.ServeMux, db *pgxpool.Pool, keys *keyring) {
 			fail(w, http.StatusServiceUnavailable, "unavailable")
 			return
 		}
-		writeJSON(w, http.StatusCreated, map[string]any{"data": projectRow{ID: id, Name: in.Name, Timezone: in.Timezone, CreatedAt: time.Now(), Sources: []appRow{}}})
+		writeJSON(w, http.StatusCreated, map[string]any{"data": projectRow{ID: id, Name: in.Name, Timezone: in.Timezone, Description: in.Description, CreatedAt: time.Now(), Sources: []appRow{}}})
+	})
+
+	// Edit the title and description. The time zone is not editable: days are fixed at ingest.
+	mux.HandleFunc("PATCH /v1/projects/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if !keys.checkOwner(r) {
+			fail(w, http.StatusUnauthorized, "unauthorized")
+			return
+		}
+		id, err := strconv.Atoi(r.PathValue("id"))
+		if err != nil {
+			fail(w, http.StatusNotFound, "not found")
+			return
+		}
+		var in struct {
+			Name        string `json:"name"`
+			Description string `json:"description"`
+		}
+		if err := readBody(w, r, &in); err != nil {
+			fail(w, bodyStatus(err), err.Error())
+			return
+		}
+		in.Name, in.Description = strings.TrimSpace(in.Name), strings.TrimSpace(in.Description)
+		if n := utf8.RuneCountInString(in.Name); n < 1 || n > 60 {
+			fail(w, http.StatusBadRequest, "name must be 1 to 60 characters")
+			return
+		}
+		if utf8.RuneCountInString(in.Description) > maxDescription {
+			fail(w, http.StatusBadRequest, "description must be at most 300 characters")
+			return
+		}
+		tag, err := db.Exec(r.Context(), `UPDATE projects SET name = $2, description = $3 WHERE id = $1`, id, in.Name, in.Description)
+		if err != nil {
+			slog.Error("update project failed", "err", err)
+			fail(w, http.StatusServiceUnavailable, "unavailable")
+			return
+		}
+		if tag.RowsAffected() == 0 {
+			fail(w, http.StatusNotFound, "not found")
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"data": map[string]any{"id": id, "name": in.Name, "description": in.Description}})
 	})
 }

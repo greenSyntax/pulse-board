@@ -246,7 +246,8 @@ func queryMetric(ctx context.Context, db *pgxpool.Pool, project int, m metric, w
 	return out, nil
 }
 
-// productSummary looks at the days up to w.To; DAU, WAU and MAU end on that day.
+// productSummary looks at the days up to w.To. active_users, avg_daily_active and stickiness follow the
+// selected range; dau, wau and mau are rolling windows that end on w.To.
 func productSummary(ctx context.Context, db *pgxpool.Pool, project int, w productWindow) (map[string]any, error) {
 	// One pass over the recent days, reduced to one row per person with GROUP BY
 	// (much faster than repeated count(DISTINCT) on the Pi).
@@ -257,6 +258,8 @@ func productSummary(ctx context.Context, db *pgxpool.Pool, project int, w produc
 		    bool_or(day > $3::date - 7) AS d7,
 		    count(DISTINCT day) FILTER (WHERE day > $3::date - 30) AS days30,
 		    bool_or(day >= $2) AS in_range,
+		    count(DISTINCT day) FILTER (WHERE day >= $2) AS days_in_range,
+		    min(day) FILTER (WHERE day >= $2) AS first_in_range,
 		    coalesce(sum(sessions) FILTER (WHERE day >= $2), 0) AS sessions,
 		    bool_or(day >= $2 AND crashes > 0) AS crashed
 		  FROM activity WHERE day >= least($2::date, $3::date - 29) AND day <= $3 AND ($4 = '' OR platform = $4)
@@ -271,6 +274,7 @@ func productSummary(ctx context.Context, db *pgxpool.Pool, project int, w produc
 		SELECT a.*, b.* FROM
 		  (SELECT count(*) FILTER (WHERE d1) AS dau, count(*) FILTER (WHERE d7) AS wau,
 		     count(*) FILTER (WHERE days30 > 0) AS mau, coalesce(sum(days30), 0)::float8 / 30 AS avg_dau,
+		     coalesce(sum(days_in_range), 0)::float8 / greatest(1, $3::date - coalesce(min(first_in_range), $3::date) + 1) AS avg_daily_active,
 		     count(*) FILTER (WHERE in_range) AS active_users, coalesce(sum(sessions), 0)::bigint AS sessions,
 		     count(*) FILTER (WHERE crashed) AS crashed_users FROM per) a,
 		  (SELECT count(*) FILTER (WHERE first_day <= $3) AS total_users,
@@ -281,9 +285,11 @@ func productSummary(ctx context.Context, db *pgxpool.Pool, project int, w produc
 	}
 	out := res[0]
 	out["stickiness"], out["crash_free_users"] = nil, nil
-	if mau := out["mau"].(int64); mau > 0 {
-		avg, _ := out["avg_dau"].(float64)
-		out["stickiness"] = avg / float64(mau)
+	// Stickiness: how many of the range's active people are active on an average day of it.
+	// The average starts on the first day with activity, so a new app is not diluted by empty days.
+	if active := out["active_users"].(int64); active > 0 {
+		avg, _ := out["avg_daily_active"].(float64)
+		out["stickiness"] = avg / float64(active)
 	}
 	if active := out["active_users"].(int64); active > 0 {
 		out["crash_free_users"] = 1 - float64(out["crashed_users"].(int64))/float64(active)

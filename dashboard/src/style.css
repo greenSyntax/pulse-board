@@ -307,3 +307,22 @@ dialog.details .row.footer .error { margin-right: auto; }
 .pill { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--active); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: middle; }
 .add-platform { display: flex; gap: 8px; margin-top: 14px; align-items: center; }
 .app-card { margin-bottom: 0; }
+
+.view-col { display: grid; gap: 20px; min-width: 0; align-content: start; }
+.detail-panel section + section { margin-top: 4px; }
+.detail-panel > button:last-child { margin-top: 16px; }
+
+.app-form label.wide { flex-direction: column; align-items: stretch; gap: 6px; font-size: 13px; font-weight: 500; max-width: 640px; }
+.app-form textarea, .app-card textarea { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; }
+.app-form label small { color: var(--muted); font-weight: 400; }
+.app-card .description { margin: 0 0 6px; color: var(--text); }
+.row-actions { display: flex; gap: 8px; }
+.row-actions button { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 5px 12px; }
+
+.verb { display: inline-block; min-width: 56px; text-align: center; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--border); font-size: 12px; font-weight: 700; letter-spacing: 0.03em; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.verb-get { color: var(--s1); }
+.verb-post { color: var(--s2); }
+.verb-put, .verb-patch { color: var(--s3); }
+.verb-delete { color: var(--critical); }
+.card h2 .count { color: var(--muted); font-size: 13px; font-weight: 500; }
+button.sort { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }

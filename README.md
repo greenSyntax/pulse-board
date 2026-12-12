@@ -9,10 +9,12 @@ database, one dashboard, a public read API, and client libraries that send event
 | Area | Metrics |
 | --- | --- |
 | **Growth** | total, new and active users, MAU, new users by platform, channel (organic or paid) and country |
-| **Engagement** | DAU / WAU / MAU, stickiness, sessions, sessions per user, median session length |
+| **Engagement** | active users and average daily active for the selected range, stickiness, sessions, sessions per user, median session length |
 | **Retention** | D1 / D7 / D14 / D30, retention curve, cohort heatmap (daily, weekly or monthly cohorts) |
 | **Funnels** | build your own (for example App Launch → Onboarding → Home → First Log): conversion, drop-off, time between steps |
-| **Ops** | requests per minute, 2xx / 4xx / 5xx, p50 / p90 / p95, per-endpoint table, uptime checks, MongoDB latency and slow queries, Redis hit rate, alerts |
+| **API Health** | requests per minute, 2xx / 4xx / 5xx, p50 / p90 / p95, uptime checks, MongoDB latency and slow queries, Redis hit rate, alerts |
+| **API Endpoints** | every API route with its HTTP verb, requests, server errors, p90 and p95; search, filter by verb, sort |
+| **Infra** | the server's CPU usage and temperature, memory used and available, storage used and available (recorded every 30 s) |
 
 Every range can be daily, weekly or monthly. Not built yet: revenue, ARPU, LTV, CAC, referral and ratings (Phase 4).
 
