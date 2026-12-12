@@ -1,4 +1,4 @@
-import { ArrowDown, BarChart3, Filter, Flag, Hourglass, LogIn, Pencil, Percent, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, BarChart3, Filter, Flag, Hourglass, LogIn, Pencil, Percent, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Unauthorized } from "./api";
@@ -54,6 +54,7 @@ function useFunnelRun(call: Call, def: Def, days: number, platform: string, auto
   const [result, setResult] = useState<Result>();
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState<Date>();
   const seq = useRef(0);
   const run = useCallback(async () => {
     const mine = ++seq.current;
@@ -62,7 +63,7 @@ function useFunnelRun(call: Call, def: Def, days: number, platform: string, auto
     try {
       const q = new URLSearchParams({ days: String(days), interval: days > 120 ? "week" : "day", ...(platform && { platform }) });
       const out = await call(`funnels/query?${q}`, { method: "POST", body: JSON.stringify({ steps: cleanSteps(def.steps), window_hours: def.window_hours }) });
-      if (mine === seq.current) setResult(out);
+      if (mine === seq.current) { setResult(out); setUpdatedAt(new Date()); }
     } catch (e) {
       if (mine === seq.current && !(e instanceof Unauthorized)) setError((e as Error).message);
     } finally {
@@ -72,10 +73,22 @@ function useFunnelRun(call: Call, def: Def, days: number, platform: string, auto
   const key = `${def.id ?? "draft"}|${days}|${platform}`;
   useEffect(() => {
     setResult(undefined);
+    setUpdatedAt(undefined);
     if (auto && stepsValid(def.steps)) run();
     /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, [key, auto]);
-  return { result, error, running, run };
+  // New events keep arriving, so rerun every minute while the tab is visible. Funnels are heavy on a Pi,
+  // so there is no faster poll and a run in flight is never doubled up.
+  const busy = useRef(false);
+  busy.current = running;
+  useEffect(() => {
+    if (!auto) return;
+    const t = setInterval(() => {
+      if (!document.hidden && !busy.current && stepsValid(def.steps)) run();
+    }, 60_000);
+    return () => clearInterval(t);
+  }, [auto, run, def.steps]);
+  return { result, error, running, run, updatedAt };
 }
 
 /** The funnel itself: one centred bar per step, its width the share of people who reached it,
@@ -224,7 +237,7 @@ function FunnelDetail({ call, def, onEdit, onDelete }: { call: Call; def: Def; o
   const [days, setDays] = useState(30);
   const [platform, setPlatform] = useState("");
   const [open, setOpen] = useState(false);
-  const { result, error, running } = useFunnelRun(call, def, days, platform, true);
+  const { result, error, running, run, updatedAt } = useFunnelRun(call, def, days, platform, true);
   return (
     <section className="card detail-col">
       <h2>
@@ -236,7 +249,11 @@ function FunnelDetail({ call, def, onEdit, onDelete }: { call: Call; def: Def; o
       </h2>
       <div className="detail-bar">
         <Filters days={days} setDays={setDays} platform={platform} setPlatform={setPlatform} />
-        <button disabled={!result} onClick={() => setOpen(true)}><BarChart3 size={14} aria-hidden="true" /> Details</button>
+        <span className="actions">
+          {updatedAt && <span className="note-line">Updated {updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>}
+          <button disabled={running} onClick={() => run()}><RefreshCw size={14} aria-hidden="true" /> {running ? "Refreshing…" : "Refresh"}</button>
+          <button disabled={!result} onClick={() => setOpen(true)}><BarChart3 size={14} aria-hidden="true" /> Details</button>
+        </span>
       </div>
       {error && <p className="error">{error}</p>}
       {running && !result && <p className="empty">Running…</p>}

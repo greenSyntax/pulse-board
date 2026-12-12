@@ -201,7 +201,8 @@ button.icon:hover:not(:disabled) { background: var(--hover); color: var(--text);
 .detail-col .actions, .editor .actions { display: flex; gap: 6px; }
 .detail-col h2 button { display: inline-flex; align-items: center; gap: 6px; }
 .path { margin: 0; font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); overflow-wrap: anywhere; }
-.empty-state { display: grid; justify-items: start; gap: 8px; color: var(--muted); }
+.empty-state { display: grid; justify-items: center; text-align: center; gap: 8px; padding: 40px 20px; color: var(--muted); }
+.empty-state .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .empty-state h2 { margin: 0; color: var(--text); }
 .empty-state p { margin: 0 0 8px; max-width: 60ch; }
 .editor-bar button { display: inline-flex; align-items: center; gap: 6px; }
@@ -214,7 +215,9 @@ button.icon:hover:not(:disabled) { background: var(--hover); color: var(--text);
 button.link.inline { display: inline; margin: 0 8px 0 0; }
 .builder .row button { display: inline-flex; align-items: center; gap: 6px; }
 .detail-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-.detail-bar > button { display: inline-flex; align-items: center; gap: 6px; }
+.detail-bar button { display: inline-flex; align-items: center; gap: 6px; }
+.detail-bar .actions { align-items: center; }
+.detail-bar .note-line { margin: 0 6px 0 0; }
 .flow-head { margin: 4px 0 18px; color: var(--muted); }
 .flow-head strong { color: var(--text); font-size: 20px; font-weight: 600; margin-right: 4px; }
 .flow { display: grid; --tone-lo: 18%; --tone-span: 42%; --band: 9%; }
