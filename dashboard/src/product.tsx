@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarRange, Magnet, MonitorSmartphone, Repeat, ShieldCheck, Sun, Timer, UserCheck, UserPlus, Users } from "lucide-react";
+import { CalendarDays, CalendarRange, Magnet, MonitorSmartphone, Repeat, Sun, Timer, UserCheck, UserPlus, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Unauthorized } from "./api";
 import { Chart, type Series } from "./Chart";
@@ -73,12 +73,10 @@ async function fetchView(
     ]);
     out.metrics = { all, byPlatform, byChannel, byCountry, byVersion };
   } else if (view === "Engagement") {
-    const [active, sessions, perUser, length, crashFree, events, screens] = await Promise.all([
+    const [active, sessions, perUser, length] = await Promise.all([
       metric("active_users"), metric("sessions"), metric("sessions_per_user"), metric("session_length"),
-      metric("crash_free_users"), get("events/top"), get("screens/top"),
     ]);
-    out.metrics = { active, sessions, perUser, length, crashFree };
-    out.tables = { events: events.data, screens: screens.data };
+    out.metrics = { active, sessions, perUser, length };
   } else {
     out.retention = (await get("retention", { mode })).data;
   }
@@ -179,7 +177,6 @@ function Views({ data }: { data: Loaded }) {
       sessions: one("Sessions", "--s1", m.sessions),
       perUser: one("Sessions per user", "--s1", m.perUser),
       length: one("Median length", "--s1", m.length),
-      crashFree: one("Crash-free users", "--s1", m.crashFree),
       curve: data.retention?.curve.length
         ? [{ name: "Retained", color: "--s1", points: data.retention.curve } as Series]
         : [],
@@ -223,20 +220,12 @@ function Views({ data }: { data: Loaded }) {
           <Tile label="Stickiness" icon={Magnet} value={percent(s.stickiness)} note="Average DAU ÷ MAU" />
           <Tile label="Sessions" icon={MonitorSmartphone} value={num(s.sessions)} note={s.active_users ? `${decimal(s.sessions / s.active_users)} per active user` : undefined} />
           <Tile label="Median session" icon={Timer} value={duration(length)} note="Latest period" />
-          <Tile label="Crash-free users" icon={ShieldCheck} value={percent(s.crash_free_users)} note={`${num(s.crashed_users)} had a crash`} />
         </div>
         <div className="two">
           <Chart title="Active users" kind="line" series={charts.active} format={num} {...range} />
           <Chart title="Sessions" kind="bar" series={charts.sessions} format={num} {...range} />
           <Chart title="Sessions per user" kind="line" series={charts.perUser} format={decimal} {...range} />
           <Chart title="Median session length" kind="line" series={charts.length} format={duration} {...range} />
-          <Chart title="Crash-free users" kind="line" series={charts.crashFree} format={percentValue} max={1} {...range} />
-        </div>
-        <div className="two">
-          <Table title="Top events" empty="No events in this range." head={["Event", "Count"]}
-            rows={data.tables.events.map((e) => [<code>{e.event}</code>, num(e.count)])} />
-          <Table title="Top screens" empty="No screen views. Call screen(name) in your app." head={["Screen", "Views", "Users"]}
-            rows={data.tables.screens.map((e) => [e.screen, num(e.views), num(e.users)])} />
         </div>
       </>
     );
