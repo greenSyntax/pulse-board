@@ -2,7 +2,7 @@ import { ArrowLeftRight, CircleCheck, CircleX, Gauge, HeartPulse, Timer } from "
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { type Data, load, Unauthorized } from "./api";
 import { Chart, type Series } from "./Chart";
-import { ms, msValue, num, percent, Status, Table, Tile } from "./ui";
+import { HeaderControls, ms, msValue, num, percent, Status, Table, Tile } from "./ui";
 
 const RANGES = [
   { label: "Last hour", hours: 1 },
@@ -94,23 +94,22 @@ export function Ops({ apiKey, signOut }: { apiKey: string; signOut: () => void }
 
   return (
     <>
-      <div className="filters">
-        <label>
-          Range
-          <select value={hours} onChange={(e) => setHours(Number(e.target.value))}>
-            {RANGES.map((r) => <option key={r.hours} value={r.hours}>{r.label}</option>)}
-          </select>
-        </label>
-        <label>
-          Group by
-          <select value={effective} onChange={(e) => setInterval_(e.target.value)}>
-            <option value="">Auto</option>
-            <option value="day" disabled={!allowed("day")}>Daily</option>
-            <option value="week" disabled={!allowed("week")}>Weekly</option>
-            <option value="month" disabled={!allowed("month")}>Monthly</option>
-          </select>
-        </label>
-      </div>
+      <HeaderControls storageKey="pulse.ops.filters" active={interval ? 1 : 0}
+        range={<select value={hours} onChange={(e) => setHours(Number(e.target.value))}>
+          {RANGES.map((r) => <option key={r.hours} value={r.hours}>{r.label}</option>)}
+        </select>}
+        filters={<>
+          <label>
+            Group by
+            <select value={effective} onChange={(e) => setInterval_(e.target.value)}>
+              <option value="">Auto</option>
+              <option value="day" disabled={!allowed("day")}>Daily</option>
+              <option value="week" disabled={!allowed("week")}>Weekly</option>
+              <option value="month" disabled={!allowed("month")}>Monthly</option>
+            </select>
+          </label>
+          {interval && <button onClick={() => setInterval_("")}>Clear</button>}
+        </>} />
       {error && <p className="error">Could not refresh: {error}</p>}
       {!data || !s || !charts ? (
         !error && <p className="empty">Loading…</p>

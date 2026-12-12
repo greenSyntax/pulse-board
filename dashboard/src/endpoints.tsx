@@ -1,7 +1,7 @@
 import { Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { type Endpoint, Unauthorized } from "./api";
-import { Loader, ms, num } from "./ui";
+import { HeaderControls, Loader, ms, num } from "./ui";
 
 const RANGES = [
   { label: "Last hour", hours: 1 },
@@ -53,19 +53,26 @@ export function Endpoints({ apiKey, signOut }: { apiKey: string; signOut: () => 
 
   return (
     <>
+      <HeaderControls storageKey="pulse.endpoints.filters" active={method ? 1 : 0}
+        range={<select value={hours} onChange={(e) => setHours(Number(e.target.value))}>
+          {RANGES.map((r) => <option key={r.hours} value={r.hours}>{r.label}</option>)}
+        </select>}
+        filters={<>
+          <label>
+            HTTP verb
+            <select value={method} onChange={(e) => setMethod(e.target.value)}>
+              <option value="">All</option>
+              {verbs.map((v) => <option key={v} value={v}>{v}</option>)}
+            </select>
+          </label>
+          {method && <button onClick={() => setMethod("")}>Clear</button>}
+        </>} />
       <div className="events-bar">
         <div className="search">
           <label className="field grow">
             <Search size={16} />
             <input type="search" placeholder="Search endpoints, for example /v1/users" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Endpoint contains" />
           </label>
-          <select value={method} onChange={(e) => setMethod(e.target.value)} aria-label="HTTP verb">
-            <option value="">All verbs</option>
-            {verbs.map((v) => <option key={v} value={v}>{v}</option>)}
-          </select>
-          <select value={hours} onChange={(e) => setHours(Number(e.target.value))} aria-label="Range">
-            {RANGES.map((r) => <option key={r.hours} value={r.hours}>{r.label}</option>)}
-          </select>
         </div>
       </div>
       {error && <p className="error">Could not refresh: {error}</p>}

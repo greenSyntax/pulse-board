@@ -1,9 +1,8 @@
-import { CalendarRange, ChevronDown, ChevronUp, Magnet, MonitorSmartphone, Repeat, SlidersHorizontal, Sun, Timer, UserCheck, UserPlus, Users, X } from "lucide-react";
+import { CalendarRange, Magnet, MonitorSmartphone, Repeat, Sun, Timer, UserCheck, UserPlus, Users, X } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import { Unauthorized } from "./api";
 import { Chart, type Series } from "./Chart";
-import { Loader, num, percent, Table, Tile } from "./ui";
+import { HeaderControls, Loader, num, percent, Table, Tile } from "./ui";
 
 export type View = "Growth" | "Engagement" | "Retention";
 
@@ -85,8 +84,6 @@ async function fetchView(
 }
 
 export function Product({ view, apiKey, signOut }: { view: View; apiKey: string; signOut: () => void }) {
-  const [actions, setActions] = useState<HTMLElement | null>(null);
-  useEffect(() => setActions(document.getElementById("page-actions")), []);
   const [days, setDays] = useState(30);
   const [interval, setInterval_] = useState("");
   const [platform, setPlatform] = useState("");
@@ -94,11 +91,6 @@ export function Product({ view, apiKey, signOut }: { view: View; apiKey: string;
   const [data, setData] = useState<Loaded>();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [showFilters, setShowFilters] = useState(() => localStorage.getItem("pulse.product.filters") === "shown");
-  const toggleFilters = () => {
-    localStorage.setItem("pulse.product.filters", showFilters ? "hidden" : "shown");
-    setShowFilters(!showFilters);
-  };
   const activeCount = (platform ? 1 : 0) + (interval ? 1 : 0) + (mode !== "classic" ? 1 : 0);
   const clear = () => { setPlatform(""); setInterval_(""); setMode("classic"); };
 
@@ -124,24 +116,14 @@ export function Product({ view, apiKey, signOut }: { view: View; apiKey: string;
 
   return (
     <>
-      {actions && createPortal(<div className="filters">
-        <label>
-          Range
-          <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
-            <option value={7}>Last 7 days</option>
-            <option value={30}>Last 30 days</option>
-            <option value={90}>Last 90 days</option>
-            <option value={365}>Last 12 months</option>
-          </select>
-        </label>
-        <button onClick={toggleFilters} aria-expanded={showFilters} aria-controls="product-filters">
-          <SlidersHorizontal size={14} /> Filters
-          {activeCount > 0 && <span className="badge">{activeCount}</span>}
-          {showFilters ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-        </button>
-      </div>, actions)}
-      {showFilters && (
-        <div className="filters left card" id="product-filters">
+      <HeaderControls storageKey="pulse.product.filters" active={activeCount}
+        range={<select value={days} onChange={(e) => setDays(Number(e.target.value))}>
+          <option value={7}>Last 7 days</option>
+          <option value={30}>Last 30 days</option>
+          <option value={90}>Last 90 days</option>
+          <option value={365}>Last 12 months</option>
+        </select>}
+        filters={<>
           <label>
             Platform
             <select value={platform} onChange={(e) => setPlatform(e.target.value)}>
@@ -167,8 +149,7 @@ export function Product({ view, apiKey, signOut }: { view: View; apiKey: string;
             </label>
           )}
           {activeCount > 0 && <button onClick={clear}><X size={14} /> Clear</button>}
-        </div>
-      )}
+        </>} />
       {error && <p className="error">Could not refresh: {error}</p>}
       {/* Never draw one tab's data in another while the new data loads. */}
       {!data || data.view !== view

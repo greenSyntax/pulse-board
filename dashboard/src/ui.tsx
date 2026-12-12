@@ -1,5 +1,6 @@
-import { Check, Copy, type LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { Check, ChevronDown, ChevronUp, Copy, SlidersHorizontal, type LucideIcon } from "lucide-react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 /** A small spinner with a label, for any wait longer than a blink. */
 export function Loader({ label = "Loading…", inline = false, fullscreen = false }: { label?: string; inline?: boolean; fullscreen?: boolean }) {
@@ -64,5 +65,34 @@ export function CopyIcon({ value, label }: { value: string; label: string }) {
       onClick={() => navigator.clipboard?.writeText(value).then(() => { setDone(true); window.setTimeout(() => setDone(false), 1500); }, () => {})}>
       {done ? <Check size={14} /> : <Copy size={14} />}
     </button>
+  );
+}
+
+
+// The header control every page shares: the Range picker, then a Filters button that opens a panel
+// of the page's other options. A page with no extra filters passes none and gets only the Range.
+export function HeaderControls({ range, filters, active = 0, storageKey }:
+  { range: React.ReactNode; filters?: React.ReactNode; active?: number; storageKey: string }) {
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  useEffect(() => setHost(document.getElementById("page-actions")), []);
+  const [open, setOpen] = useState(() => localStorage.getItem(storageKey) === "shown");
+  const toggle = () => { localStorage.setItem(storageKey, open ? "hidden" : "shown"); setOpen(!open); };
+  return (
+    <>
+      {host && createPortal(
+        <div className="filters">
+          <label>Range {range}</label>
+          {filters && (
+            <button onClick={toggle} aria-expanded={open} aria-controls={`${storageKey}-panel`}>
+              <SlidersHorizontal size={14} /> Filters
+              {active > 0 && <span className="badge">{active}</span>}
+              {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+            </button>
+          )}
+        </div>,
+        host,
+      )}
+      {filters && open && <div className="filters left card" id={`${storageKey}-panel`}>{filters}</div>}
+    </>
   );
 }

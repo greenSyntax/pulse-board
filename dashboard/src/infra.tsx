@@ -2,7 +2,7 @@ import { Cpu, HardDrive, MemoryStick, Thermometer } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Unauthorized } from "./api";
 import { Chart, type Series } from "./Chart";
-import { Loader, Tile } from "./ui";
+import { HeaderControls, Loader, Tile } from "./ui";
 
 const RANGES = [
   { label: "Last hour", hours: 1 },
@@ -83,14 +83,10 @@ export function Infra({ apiKey, signOut }: { apiKey: string; signOut: () => void
 
   return (
     <>
-      <div className="filters">
-        <label>
-          Range
-          <select value={hours} onChange={(e) => setHours(Number(e.target.value))}>
-            {RANGES.map((r) => <option key={r.hours} value={r.hours}>{r.label}</option>)}
-          </select>
-        </label>
-      </div>
+      <HeaderControls storageKey="pulse.infra.filters"
+        range={<select value={hours} onChange={(e) => setHours(Number(e.target.value))}>
+          {RANGES.map((r) => <option key={r.hours} value={r.hours}>{r.label}</option>)}
+        </select>} />
       {error && <p className="error">Could not refresh: {error}</p>}
       {!data && !error && <Loader label="Loading infra…" fullscreen />}
       {empty && (
