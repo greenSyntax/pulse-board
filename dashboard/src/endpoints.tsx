@@ -1,9 +1,8 @@
-import { Search, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { type Endpoint, type Point, Unauthorized } from "./api";
-import { ErrorList, ops, type StatusRow, Totals } from "./bucket";
-import { Chart, type Series } from "./Chart";
-import { clock, dateClock, HeaderControls, Loader, ms, num } from "./ui";
+import { Search } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { type Endpoint, Unauthorized } from "./api";
+import { EndpointModal } from "./endpointModal";
+import { HeaderControls, Loader, ms, num } from "./ui";
 import { markRefreshed } from "./refreshed";
 
 const RANGES = [
@@ -15,74 +14,7 @@ const RANGES = [
 type Sort = "route" | "requests" | "errors" | "p90" | "p95";
 
 
-const key = (e: { method: string; route: string }) => `${e.method} ${e.route}`;
-
-// Opens when you click an endpoint: its totals, the exact error codes, and its traffic and response time over the range.
-function EndpointPanel({ apiKey, signOut, endpoint, hours, onClose }:
-  { apiKey: string; signOut: () => void; endpoint: Endpoint; hours: number; onClose: () => void }) {
-  const [series, setSeries] = useState<{ data: Point[]; from: string; to: string; timezone: string }>();
-  const [statuses, setStatuses] = useState<StatusRow[] | null>(null);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    let stale = false;
-    setSeries(undefined); setStatuses(null); setError("");
-    const to = new Date();
-    const params = { from: new Date(to.getTime() - hours * 3600_000).toISOString(), to: to.toISOString(), route: endpoint.route, method: endpoint.method };
-    (async () => {
-      try {
-        const s = await ops(apiKey, "timeseries", params);
-        if (stale) return;
-        setSeries({ data: s.data, from: s.from, to: s.to, timezone: s.timezone });
-        if (hours <= 48) {
-          const codes = await ops(apiKey, "statuses", params).catch(() => null);
-          if (!stale && codes) setStatuses(codes.data);
-        }
-      } catch (e) {
-        if (stale) return;
-        if (e instanceof Unauthorized) signOut(); else setError((e as Error).message);
-      }
-    })();
-    return () => { stale = true; };
-  }, [apiKey, endpoint.route, endpoint.method, hours, signOut]);
-
-  const tz = series?.timezone ?? "UTC";
-  const formatTime = useCallback((iso: string) => dateClock(iso, tz), [tz]);
-  const axisTime = useCallback((iso: string) =>
-    hours <= 48 ? clock(iso, tz) : new Intl.DateTimeFormat("en-GB", { timeZone: tz, day: "numeric", month: "short" }).format(new Date(iso)), [tz, hours]);
-  const line = (name: string, color: string, k: keyof Point): Series =>
-    ({ name, color, points: (series?.data ?? []).map((p) => [p.ts, p[k] as number | null]) });
-  const range = { from: series?.from ?? "", to: series?.to ?? "", axisTime, formatTime };
-  const own = statuses?.filter((s) => s.method === endpoint.method && s.route === endpoint.route) ?? null;
-
-  return (
-    <aside className="endpoint-panel" aria-label="Selected endpoint">
-      <section className="card detail-panel">
-        <h2>
-          <span className="route-title"><span className={`verb verb-${endpoint.method.toLowerCase()}`}>{endpoint.method}</span><code>{endpoint.route}</code></span>
-          <button className="icon" onClick={onClose} title="Close (Esc)" aria-label="Close details"><X size={14} /></button>
-        </h2>
-        <Totals t={endpoint} />
-        {own && (
-          <>
-            <ErrorList title="Client errors (4xx)" count={(e) => e.s4xx} endpoints={[endpoint]} statuses={own} server={false} />
-            <ErrorList title="Server errors (5xx)" count={(e) => e.s5xx} endpoints={[endpoint]} statuses={own} server />
-          </>
-        )}
-      </section>
-      {error && <p className="error">{error}</p>}
-      {!series && !error && <Loader label="Loading charts…" inline />}
-      {series && series.data.length > 0 && (
-        <>
-          <Chart title="Requests by status" kind="line" format={num} {...range}
-            series={[line("2xx success", "--s1", "s2xx"), line("4xx client error", "--warning", "s4xx"), line("5xx server error", "--critical", "s5xx")]} />
-          <Chart title="Response time" kind="line" format={ms} {...range}
-            series={[line("p50", "--s1", "p50_ms"), line("p90", "--s2", "p90_ms"), line("p95", "--s3", "p95_ms")]} />
-        </>
-      )}
-    </aside>
-  );
-}
+const key = (x: { method: string; route: string }) => `${x.method} ${x.route}`;
 
 // Every API route the backend served, with its HTTP verb and response times.
 export function Endpoints({ apiKey, signOut }: { apiKey: string; signOut: () => void }) {
@@ -115,13 +47,8 @@ export function Endpoints({ apiKey, signOut }: { apiKey: string; signOut: () => 
     return () => { stale = true; window.clearInterval(timer); };
   }, [apiKey, hours, signOut]);
 
-  // Esc closes the panel; a new range has different numbers, so the panel is closed.
+  // A new range has different numbers, so close any open dialog.
   useEffect(() => setPicked(undefined), [hours]);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPicked(undefined);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
 
   const verbs = useMemo(() => [...new Set((rows ?? []).map((r) => r.method))].sort(), [rows]);
   const shown = useMemo(() => {
@@ -160,7 +87,7 @@ export function Endpoints({ apiKey, signOut }: { apiKey: string; signOut: () => 
       {error && <p className="error">Could not refresh: {error}</p>}
       {!rows && !error && <Loader label="Loading endpoints…" fullscreen />}
       {rows && (
-        <div className={picked ? "split" : undefined}>
+        <>
          <section className="card">
           <h2>APIs <span className="count">{shown.length === rows.length ? `${rows.length}` : `${shown.length} of ${rows.length}`}</span></h2>
           {shown.length === 0 ? (
@@ -194,9 +121,9 @@ export function Endpoints({ apiKey, signOut }: { apiKey: string; signOut: () => 
           {rows.length >= 100 && <p className="note-line">Showing the 100 busiest endpoints.</p>}
          </section>
          {picked && rows.find((r) => key(r) === picked) && (
-           <EndpointPanel apiKey={apiKey} signOut={signOut} endpoint={rows.find((r) => key(r) === picked)!} hours={hours} onClose={() => setPicked(undefined)} />
+           <EndpointModal apiKey={apiKey} signOut={signOut} endpoint={rows.find((r) => key(r) === picked)!} hours={hours} onClose={() => setPicked(undefined)} />
          )}
-        </div>
+        </>
       )}
     </>
   );

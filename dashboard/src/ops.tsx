@@ -1,7 +1,8 @@
 import { ArrowLeftRight, CircleCheck, CircleX, Gauge, HeartPulse, Timer } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { type Data, load, Unauthorized } from "./api";
+import { type Data, type Endpoint, load, Unauthorized } from "./api";
 import { BucketPanel } from "./bucket";
+import { EndpointModal } from "./endpointModal";
 import { Chart, type Series } from "./Chart";
 import { clock, dateClock, HeaderControls, PageBody, Loader, ms, msValue, num, percent, Status, Table, Tile } from "./ui";
 import { markRefreshed } from "./refreshed";
@@ -22,6 +23,7 @@ export function Ops({ apiKey, signOut }: { apiKey: string; signOut: () => void }
   const [data, setData] = useState<Data>();
   const [error, setError] = useState("");
   const [picked, setPicked] = useState<string>();
+  const [endpoint, setEndpoint] = useState<Endpoint>();
 
   // A grouping needs a range that holds at least a couple of its buckets.
   const allowed = (g: string) => hours >= { day: 48, week: 24 * 14, month: 24 * 60 }[g]!;
@@ -131,6 +133,7 @@ export function Ops({ apiKey, signOut }: { apiKey: string; signOut: () => void }
           <Table
             title="Endpoints"
             empty="No requests in this range."
+            onRow={(i) => setEndpoint(data.endpoints[i])}
             head={["Endpoint", sortHeader("Requests", "requests"), "2xx", "4xx", sortHeader("5xx", "errors"), "p50", "p90", sortHeader("p95", "p95")]}
             rows={data.endpoints.map((e) => [
               <code>{e.method} {e.route}</code>, num(e.requests), num(e.s2xx), num(e.s4xx), num(e.s5xx), ms(e.p50_ms), ms(e.p90_ms), ms(e.p95_ms),
@@ -144,6 +147,7 @@ export function Ops({ apiKey, signOut }: { apiKey: string; signOut: () => void }
           />
         </PageBody>
       )}
+      {endpoint && <EndpointModal apiKey={apiKey} signOut={signOut} endpoint={endpoint} hours={hours} onClose={() => setEndpoint(undefined)} />}
     </>
   );
 }

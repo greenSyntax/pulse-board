@@ -62,7 +62,7 @@ export function Totals({ t }: { t: Pick<Point, "requests" | "s2xx" | "s4xx" | "s
     ["Server errors (5xx)", `${num(t.s5xx)}${share(t.s5xx)}`],
     ["p50 response", ms(t.p50_ms)], ["p90 response", ms(t.p90_ms)], ["p95 response", ms(t.p95_ms)], ["p99 response", ms(t.p99_ms)],
   ];
-  return <dl>{rows.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}</dl>;
+  return <dl className="totals">{rows.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}</dl>;
 }
 
 // Opens when you click a point on an API Health chart: everything that happened in that period,

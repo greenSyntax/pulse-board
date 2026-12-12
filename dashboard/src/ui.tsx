@@ -39,7 +39,7 @@ export function Status({ ok, children }: { ok: boolean; children: string }) {
   );
 }
 
-export function Table({ title, head, rows, empty }: { title: string; head: React.ReactNode[]; rows: React.ReactNode[][]; empty: string }) {
+export function Table({ title, head, rows, empty, onRow }: { title: string; head: React.ReactNode[]; rows: React.ReactNode[][]; empty: string; onRow?: (index: number) => void }) {
   return (
     <section className="card">
       <h2>{title}</h2>
@@ -49,7 +49,9 @@ export function Table({ title, head, rows, empty }: { title: string; head: React
         <div className="scroll">
           <table>
             <thead><tr>{head.map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
-            <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody>
+            <tbody>{rows.map((r, i) => onRow
+              ? <tr key={i} className="pick" tabIndex={0} onClick={() => onRow(i)} onKeyDown={(e) => e.key === "Enter" && onRow(i)}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>
+              : <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody>
           </table>
         </div>
       )}

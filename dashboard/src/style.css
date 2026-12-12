@@ -340,7 +340,6 @@ button.sort { background: none; border: 0; padding: 0; color: inherit; font: inh
 .detail-panel section h3 { margin-top: 16px; }
 tr.pick { cursor: pointer; }
 tr.pick:hover td, tr.pick[aria-selected="true"] td { background: var(--hover); }
-.endpoint-panel { position: sticky; top: 80px; max-height: calc(100vh - 100px); overflow: auto; display: grid; gap: 16px; align-content: start; }
 .endpoint-panel .route-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 
 /* Sign-in */
@@ -361,3 +360,20 @@ tr.pick:hover td, tr.pick[aria-selected="true"] td { background: var(--hover); }
 .signin-body { flex: 1; display: grid; place-items: center; }
 .signin-foot { text-align: center; padding-top: 16px; color: var(--muted); font-size: 13px; letter-spacing: 0.02em; }
 .signin-foot strong { color: var(--text); font-weight: 600; }
+
+/* Dialog */
+.modal-overlay { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px;
+  background: color-mix(in srgb, var(--page) 70%, transparent); backdrop-filter: blur(4px); }
+.modal { width: min(960px, 100%); max-height: min(90vh, 900px); display: flex; flex-direction: column; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 18px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35); }
+.modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 22px; border-bottom: 1px solid var(--border); }
+.modal-head .route-title { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-width: 0; font-size: 16px; font-weight: 600; }
+.modal-head code { overflow-wrap: anywhere; }
+.modal-body { padding: 20px 22px 24px; overflow: auto; display: grid; gap: 20px; align-content: start; }
+.modal-body .two { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.stat { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--page); }
+.stat span { color: var(--muted); font-size: 12px; }
+.stat strong { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+.stat small { color: var(--muted); font-size: 12px; }
+.detail-panel dl.totals { grid-template-columns: minmax(120px, max-content) minmax(0, 1fr); }
