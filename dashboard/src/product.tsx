@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Unauthorized } from "./api";
 import { Chart, type Series } from "./Chart";
-import { num, percent, Table, Tile } from "./ui";
+import { Loader, num, percent, Table, Tile } from "./ui";
 
 export type View = "Growth" | "Engagement" | "Retention";
 
@@ -93,6 +93,7 @@ export function Product({ view, apiKey, signOut }: { view: View; apiKey: string;
   const [mode, setMode] = useState("classic");
   const [data, setData] = useState<Loaded>();
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
 
   const allowed = (g: string) => days >= { day: 1, week: 14, month: 60 }[g]!;
   // Cohorts read better by week; everything else by day, or coarser for long ranges.
@@ -101,13 +102,16 @@ export function Product({ view, apiKey, signOut }: { view: View; apiKey: string;
 
   useEffect(() => {
     let stale = false;
-    const refresh = () =>
-      fetchView(apiKey, view, days, effective, platform, mode).then(
-        (d) => { if (!stale) { setData(d); setError(""); } },
-        (e) => { if (!stale) { if (e instanceof Unauthorized) signOut(); else setError(e.message); } },
+    // The 5-minute refresh is silent; a view, range or filter change shows the loader.
+    const refresh = (silent = false) => {
+      if (!silent) setLoading(true);
+      return fetchView(apiKey, view, days, effective, platform, mode).then(
+        (d) => { if (!stale) { setData(d); setError(""); setLoading(false); } },
+        (e) => { if (!stale) { setLoading(false); if (e instanceof Unauthorized) signOut(); else setError(e.message); } },
       );
+    };
     refresh();
-    const timer = window.setInterval(refresh, 300_000);
+    const timer = window.setInterval(() => refresh(true), 300_000);
     return () => { stale = true; window.clearInterval(timer); };
   }, [apiKey, view, days, effective, platform, mode, signOut]);
 
@@ -150,7 +154,12 @@ export function Product({ view, apiKey, signOut }: { view: View; apiKey: string;
       </div>, actions)}
       {error && <p className="error">Could not refresh: {error}</p>}
       {/* Never draw one tab's data in another while the new data loads. */}
-      {!data || data.view !== view ? !error && <p className="empty">Loading…</p> : <Views data={data} />}
+      {!data || data.view !== view
+        ? !error && <Loader label={`Loading ${view.toLowerCase()}…`} fullscreen />
+        : <div className={loading ? "busy" : undefined} aria-busy={loading}>
+            {loading && <p className="note-line"><Loader label="Updating…" inline /></p>}
+            <Views data={data} />
+          </div>}
     </>
   );
 }
