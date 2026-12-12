@@ -1,9 +1,9 @@
 import type { LucideIcon } from "lucide-react";
 
 /** A small spinner with a label, for any wait longer than a blink. */
-export function Loader({ label = "Loading…", inline = false }: { label?: string; inline?: boolean }) {
+export function Loader({ label = "Loading…", inline = false, fullscreen = false }: { label?: string; inline?: boolean; fullscreen?: boolean }) {
   return (
-    <div className={inline ? "loader inline" : "loader"} role="status" aria-live="polite">
+    <div className={fullscreen ? "loader fullscreen" : inline ? "loader inline" : "loader"} role="status" aria-live="polite">
       <span className="spinner" aria-hidden="true" />
       <span>{label}</span>
     </div>

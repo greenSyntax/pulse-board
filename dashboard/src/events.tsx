@@ -230,7 +230,7 @@ export function Events({ apiKey, signOut }: { apiKey: string; signOut: () => voi
             <span className="count">{loading && rows.length === 0 ? "Loading…" : `${num(rows.length)}${more ? "+" : ""} shown, newest first`}</span>
           </h2>
           {rows.length === 0 ? (
-            loading ? <Loader label="Loading events…" /> : <p className="empty">{anyFilter ? "No events match these filters in this range." : "No events in this range."}</p>
+            loading ? <Loader label="Loading events…" fullscreen /> : <p className="empty">{anyFilter ? "No events match these filters in this range." : "No events in this range."}</p>
           ) : (
             <div className={loading ? "scroll tall busy" : "scroll tall"} ref={list} aria-busy={loading}>
               <table className="left">

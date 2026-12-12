@@ -256,7 +256,7 @@ function FunnelDetail({ call, def, onEdit, onDelete }: { call: Call; def: Def; o
         </span>
       </div>
       {error && <p className="error">{error}</p>}
-      {running && !result && <Loader label="Running funnel…" />}
+      {running && !result && <Loader label="Running funnel…" fullscreen />}
       {result && (
         <>
           <Headline r={result.data} />
@@ -426,7 +426,7 @@ export function Funnels({ apiKey, signOut }: { apiKey: string; signOut: () => vo
         actions,
       )}
       {error && <p className="error">{error}</p>}
-      {!saved && !error && <section className="card"><Loader label="Loading funnels…" /></section>}
+      {!saved && !error && <Loader label="Loading funnels…" fullscreen />}
       {saved && saved.length === 0 && (
         <section className="card empty-state">
           <Filter size={28} aria-hidden="true" />

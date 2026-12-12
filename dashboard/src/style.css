@@ -269,3 +269,7 @@ dialog.details .row.footer .error { margin-right: auto; }
 /* Events search: no wrapping card; filters open as their own card below. */
 .events-bar { display: grid; gap: 12px; }
 .events-bar .search { margin-bottom: 0; }
+
+/* Covers the whole window; the sidebar stays visible behind the dim layer. */
+.loader.fullscreen { position: fixed; inset: 0; z-index: 50; padding: 0; flex-direction: column; gap: 14px; background: color-mix(in srgb, var(--page) 78%, transparent); backdrop-filter: blur(2px); color: var(--text); font-weight: 500; }
+.loader.fullscreen .spinner { width: 34px; height: 34px; border-width: 3px; }
