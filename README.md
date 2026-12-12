@@ -12,7 +12,8 @@ database, one dashboard, a public read API, and client libraries that send event
 | **Engagement** | active users and average daily active for the selected range, stickiness, sessions, sessions per user, median session length |
 | **Retention** | D1 / D7 / D14 / D30, retention curve, cohort heatmap (daily, weekly or monthly cohorts) |
 | **Funnels** | build your own (for example App Launch → Onboarding → Home → First Log): conversion, drop-off, time between steps |
-| **API Health** | requests per minute, 2xx / 4xx / 5xx, p50 / p90 / p95, uptime checks, MongoDB latency and slow queries, Redis hit rate, alerts |
+| **API Health** | requests per minute, 2xx / 4xx / 5xx, p50 / p90 / p95, uptime checks, alerts |
+| **Database** | MongoDB and Redis health (connections, memory, hit rate, operations per second), query counts, average and slowest times, errors per collection and operation, slow queries |
 | **API Endpoints** | every API route with its HTTP verb, requests, server errors, p90 and p95; search, filter by verb, sort |
 | **Infra** | the server's CPU usage and temperature, memory used and available, storage used and available (recorded every 30 s) |
 

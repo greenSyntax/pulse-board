@@ -31,9 +31,6 @@ export interface Data {
   series: Point[];
   endpoints: Endpoint[];
   uptime: Uptime[];
-  infra: Infra[];
-  db: DbOp[];
-  slow: SlowQuery[];
   alerts: AlertEvent[];
 }
 
@@ -52,9 +49,8 @@ export async function load(key: string, hours: number, interval: string, sort: s
     if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
     return body;
   };
-  const [summary, series, endpoints, uptime, infra, db, slow, alerts] = await Promise.all([
-    get("summary"), get("timeseries"), get("endpoints", { sort }), get("uptime"),
-    get("infra"), get("db"), get("slow-queries"), get("alerts"),
+  const [summary, series, endpoints, uptime, alerts] = await Promise.all([
+    get("summary"), get("timeseries"), get("endpoints", { sort }), get("uptime"), get("alerts"),
   ]);
   return {
     from: summary.from,
@@ -65,9 +61,6 @@ export async function load(key: string, hours: number, interval: string, sort: s
     series: series.data,
     endpoints: endpoints.data,
     uptime: uptime.data,
-    infra: infra.data,
-    db: db.data,
-    slow: slow.data,
     alerts: alerts.data,
   };
 }

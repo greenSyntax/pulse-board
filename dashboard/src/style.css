@@ -57,8 +57,8 @@ label { color: var(--muted); display: flex; gap: 8px; align-items: center; }
   height: 60px; padding: 0 32px; background: var(--surface); border-bottom: 1px solid var(--border); }
 .crumbs { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 16px; }
 .crumbs [aria-current] { color: var(--text); }
-.live { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
-.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 20%, transparent); }
+.live { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.live-dot { flex: none; width: 8px; height: 8px; margin: 0 3px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 20%, transparent); }
 main { width: 100%; max-width: 1760px; margin: 0 auto; padding: 28px 32px 48px; display: grid; gap: 20px; align-content: start; }
 .page-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
 .page-actions { display: flex; gap: 8px; }
@@ -329,3 +329,16 @@ button.sort { background: none; border: 0; padding: 0; color: inherit; font: inh
 
 /* Wrappers must keep the page's 20px rhythm between cards (main is a grid, a plain div is not). */
 .view-wrap { display: grid; gap: 20px; align-content: start; min-width: 0; }
+
+.error-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 10px; }
+.error-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.error-list li code { overflow-wrap: anywhere; }
+.error-list li strong { margin-left: auto; }
+.error-list .codes { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; padding-left: 2px; }
+.code { padding: 1px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.code small { color: var(--muted); }
+.detail-panel section h3 { margin-top: 16px; }
+tr.pick { cursor: pointer; }
+tr.pick:hover td, tr.pick[aria-selected="true"] td { background: var(--hover); }
+.endpoint-panel { position: sticky; top: 80px; max-height: calc(100vh - 100px); overflow: auto; display: grid; gap: 16px; align-content: start; }
+.endpoint-panel .route-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }

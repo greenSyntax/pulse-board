@@ -121,6 +121,7 @@ func Handler(db *pgxpool.Pool) http.Handler {
 	query("endpoints", func(r *http.Request, k Key, w window) (any, error) {
 		return opsEndpoints(r.Context(), db, k.Project, w, r.URL.Query().Get("sort"))
 	})
+	query("statuses", func(r *http.Request, k Key, w window) (any, error) { return opsStatuses(r.Context(), db, k.Project, w) })
 	query("uptime", func(r *http.Request, k Key, w window) (any, error) { return opsUptime(r.Context(), db, k.Project, w) })
 	query("infra", func(r *http.Request, k Key, w window) (any, error) { return opsInfra(r.Context(), db, k.Project, w) })
 	query("host", func(r *http.Request, k Key, w window) (any, error) { return opsHost(r.Context(), db, k.Project, w) })

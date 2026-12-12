@@ -33,6 +33,8 @@ type window struct {
 	From, To time.Time
 	Interval string
 	Service  string
+	Route    string // optional: only this route template
+	Method   string // optional: only this HTTP verb
 	loc      *time.Location
 }
 
@@ -55,7 +57,8 @@ func parseWindow(q url.Values, tz string, now time.Time) (window, error) {
 	if err != nil {
 		loc = time.UTC
 	}
-	w := window{From: now.Add(-24 * time.Hour), To: now, Interval: q.Get("interval"), Service: q.Get("service"), loc: loc}
+	w := window{From: now.Add(-24 * time.Hour), To: now, Interval: q.Get("interval"), Service: q.Get("service"),
+		Route: q.Get("route"), Method: strings.ToUpper(q.Get("method")), loc: loc}
 	if s := q.Get("to"); s != "" {
 		if w.To, err = parseTime(s, loc, true); err != nil {
 			return w, err
@@ -155,7 +158,8 @@ func opsSummary(ctx context.Context, db *pgxpool.Pool, project int, w window) (m
 
 func opsSeries(ctx context.Context, db *pgxpool.Pool, project int, w window) ([]map[string]any, error) {
 	return rows(ctx, db, "SELECT time_bucket($5::interval, bucket, $6) AS ts, "+totals+" FROM "+w.table()+filter+
-		" GROUP BY 1 ORDER BY 1", project, w.start(), w.To, w.Service, "1 "+w.Interval, w.loc.String())
+		" AND ($7 = '' OR route = $7) AND ($8 = '' OR method = $8) GROUP BY 1 ORDER BY 1",
+		project, w.start(), w.To, w.Service, "1 "+w.Interval, w.loc.String(), w.Route, w.Method)
 }
 
 func opsEndpoints(ctx context.Context, db *pgxpool.Pool, project int, w window, sort string) ([]map[string]any, error) {
@@ -165,6 +169,20 @@ func opsEndpoints(ctx context.Context, db *pgxpool.Pool, project int, w window, 
 	}
 	return rows(ctx, db, "SELECT method, route, "+totals+" FROM "+w.table()+filter+
 		" GROUP BY method, route ORDER BY "+order+" DESC NULLS LAST LIMIT 100", project, w.start(), w.To, w.Service)
+}
+
+// opsStatuses counts the exact error status codes (400 and up) per route from the raw requests,
+// for the detail panels. Raw rows are kept 14 days, and a scan is only allowed for short windows.
+func opsStatuses(ctx context.Context, db *pgxpool.Pool, project int, w window) ([]map[string]any, error) {
+	if w.To.Sub(w.From) > 48*time.Hour {
+		return nil, errors.New("status codes are available for ranges up to 48 hours")
+	}
+	return rows(ctx, db, `
+		SELECT method, route, status::int AS status, count(*)::bigint AS requests
+		FROM http_requests
+		WHERE project_id = $1 AND ts >= $2 AND ts < $3 AND ($4 = '' OR service = $4)
+		  AND status >= 400 AND ($5 = '' OR route = $5) AND ($6 = '' OR method = $6)
+		GROUP BY 1, 2, 3 ORDER BY requests DESC LIMIT 300`, project, w.From, w.To, w.Service, w.Route, w.Method)
 }
 
 func opsUptime(ctx context.Context, db *pgxpool.Pool, project int, w window) ([]map[string]any, error) {

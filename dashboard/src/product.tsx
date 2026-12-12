@@ -3,6 +3,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { Unauthorized } from "./api";
 import { Chart, type Series } from "./Chart";
 import { HeaderControls, Loader, num, percent, Table, Tile } from "./ui";
+import { markRefreshed } from "./refreshed";
 
 export type View = "Growth" | "Engagement" | "Retention";
 
@@ -105,7 +106,7 @@ export function Product({ view, apiKey, signOut }: { view: View; apiKey: string;
     const refresh = (silent = false) => {
       if (!silent) setLoading(true);
       return fetchView(apiKey, view, days, effective, platform, mode).then(
-        (d) => { if (!stale) { setData(d); setError(""); setLoading(false); } },
+        (d) => { if (!stale) { setData(d); setError(""); setLoading(false); markRefreshed(); } },
         (e) => { if (!stale) { setLoading(false); if (e instanceof Unauthorized) signOut(); else setError(e.message); } },
       );
     };

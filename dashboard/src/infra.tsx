@@ -2,7 +2,8 @@ import { Cpu, HardDrive, MemoryStick, Thermometer } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Unauthorized } from "./api";
 import { Chart, type Series } from "./Chart";
-import { HeaderControls, Loader, Tile } from "./ui";
+import { clock, dateClock, HeaderControls, Loader, Tile } from "./ui";
+import { markRefreshed } from "./refreshed";
 
 const RANGES = [
   { label: "Last hour", hours: 1 },
@@ -35,7 +36,7 @@ export function Infra({ apiKey, signOut }: { apiKey: string; signOut: () => void
         if (res.status === 401) throw new Unauthorized();
         const body = await res.json();
         if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
-        if (!stale) { setData(body); setError(""); }
+        if (!stale) { setData(body); setError(""); markRefreshed(); }
       } catch (e) {
         if (stale) return;
         if (e instanceof Unauthorized) signOut(); else setError((e as Error).message);
@@ -48,10 +49,10 @@ export function Infra({ apiKey, signOut }: { apiKey: string; signOut: () => void
 
   const timezone = data?.timezone ?? "UTC";
   const short = hours <= 48;
-  const formatTime = useCallback((iso: string) =>
-    new Intl.DateTimeFormat("en-GB", { timeZone: timezone, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso)), [timezone]);
+  const formatTime = useCallback((iso: string) => dateClock(iso, timezone), [timezone]);
   const axisTime = useCallback((iso: string) =>
-    new Intl.DateTimeFormat("en-GB", { timeZone: timezone, ...(short ? { hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short" }) }).format(new Date(iso)), [timezone, short]);
+    short ? clock(iso, timezone)
+      : new Intl.DateTimeFormat("en-GB", { timeZone: timezone, day: "numeric", month: "short" }).format(new Date(iso)), [timezone, short]);
 
   const series = useMemo(() => {
     const by = (metric: string, name: string, color = "--s1"): Series[] => {

@@ -1,7 +1,8 @@
 import { Check, ChevronDown, ChevronUp, Copy, MousePointerClick, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Unauthorized } from "./api";
-import { CopyIcon, Loader, num } from "./ui";
+import { CopyIcon, dateClock, Loader, num } from "./ui";
+import { markRefreshed } from "./refreshed";
 
 interface Row {
   ts: string;
@@ -19,15 +20,8 @@ interface Page { rows: Row[]; has_more: boolean }
 const PAGE = 20;
 const NAMES: Record<string, string> = { ios: "iOS", android: "Android", web: "Web", desktop: "Desktop" };
 // "12 Dec 7:32PM"
-const time = (iso: string) => {
-  const p = Object.fromEntries(
-    new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true })
-      .formatToParts(new Date(iso)).map((x) => [x.type, x.value]),
-  );
-  return `${p.day} ${p.month} ${p.hour}:${p.minute}${String(p.dayPeriod).toUpperCase()}`;
-};
-const longTime = (iso: string) =>
-  new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "medium" }).format(new Date(iso));
+const time = (iso: string) => dateClock(iso);
+const longTime = (iso: string) => dateClock(iso, undefined, true, true);
 
 const EMPTY = { q: "", platform: "", version: "", user: "", prop: "", value: "", date: "" };
 type Filters = typeof EMPTY;
@@ -116,7 +110,7 @@ export function Events({ apiKey, signOut }: { apiKey: string; signOut: () => voi
       (b) => {
         if (mine !== latest.current) return;
         const page = b.data as Page;
-        setRows(page.rows); setMore(page.has_more); setError(""); setSelected(page.rows.length ? 0 : undefined); setLoading(false);
+        setRows(page.rows); setMore(page.has_more); setError(""); setSelected(page.rows.length ? 0 : undefined); setLoading(false); markRefreshed();
       },
       (e) => { if (mine === latest.current && !(e instanceof Unauthorized)) { setError(e.message); setLoading(false); } },
     );

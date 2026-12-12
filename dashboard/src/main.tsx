@@ -1,12 +1,13 @@
 import { Fragment, StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Activity, ChevronRight, Cpu, Filter, KeyRound, ListTree, LogOut, MousePointerClick, PanelLeftClose, PanelLeftOpen, Repeat, Route, Server, Smartphone, TrendingUp,
+  Activity, ChevronRight, Cpu, Database as DatabaseIcon, Filter, KeyRound, ListTree, LogOut, MousePointerClick, PanelLeftClose, PanelLeftOpen, Repeat, Route, Server, Smartphone, TrendingUp,
   type LucideIcon,
 } from "lucide-react";
 import "./scope";
 import { setActiveApp } from "./scope";
 import { Apps, CreateApp, type Project } from "./apps";
+import { Database } from "./database";
 import { Endpoints } from "./endpoints";
 import { Events } from "./events";
 import { Funnels } from "./funnels";
@@ -14,10 +15,11 @@ import { Infra } from "./infra";
 import { Ops } from "./ops";
 import { Product, type View } from "./product";
 import { Loader } from "./ui";
+import { clearRefreshed, hhmm, useRefreshed } from "./refreshed";
 import "./fonts/fonts.css";
 import "./style.css";
 
-type Page = { name: "Growth" | "Engagement" | "Retention" | "Funnels" | "Events" | "API Health" | "API Endpoints" | "Infra" | "Apps"; icon: LucideIcon; about: string; group: string; refresh: string };
+type Page = { name: "Growth" | "Engagement" | "Retention" | "Funnels" | "Events" | "API Health" | "API Endpoints" | "Database" | "Infra" | "Apps"; icon: LucideIcon; about: string; group: string; refresh: string };
 
 const slug = (name: string) => name.toLowerCase().replace(/\s+/g, "-");
 
@@ -30,6 +32,7 @@ const PAGES: Page[] = [
   { name: "Apps", icon: Smartphone, about: "Your apps and the platforms (iOS, Android, desktop, backend) that send their data", group: "Settings", refresh: "Keys are shown once" },
   { name: "API Health", icon: Server, about: "API traffic, errors, latency and the database", group: "Application", refresh: "Refreshes every minute" },
   { name: "API Endpoints", icon: Route, about: "Every API route with its HTTP verb, traffic and response times", group: "Application", refresh: "Refreshes every minute" },
+  { name: "Database", icon: DatabaseIcon, about: "MongoDB and Redis health, query timings, errors and slow queries", group: "Application", refresh: "Refreshes every minute" },
   { name: "Infra", icon: Cpu, about: "CPU health: usage, temperature, memory and storage of the server", group: "Application", refresh: "Refreshes every minute" },
 ];
 
@@ -50,6 +53,9 @@ function Shell({ apiKey, signOut, scope }: { apiKey: string; signOut: () => void
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
+  const refreshed = useRefreshed();
+  // A new page starts without the previous page's time; its own first load sets it.
+  useEffect(() => clearRefreshed(), [page.name, scope?.appId]);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem("pulse.nav") === "collapsed");
   const toggle = () => {
     localStorage.setItem("pulse.nav", collapsed ? "open" : "collapsed");
@@ -111,7 +117,10 @@ function Shell({ apiKey, signOut, scope }: { apiKey: string; signOut: () => void
             <ChevronRight size={14} aria-hidden />
             <span aria-current="page">{page.name}</span>
           </nav>
-          <span className="live">{page.name !== "Funnels" && page.name !== "Events" && page.name !== "Apps" && <span className="live-dot" />}{page.refresh}</span>
+          <span className="live" title={refreshed ? `Last refreshed ${refreshed.toLocaleString()}` : page.refresh}>
+            {refreshed && <span className="live-dot" aria-hidden="true" />}
+            <span>{refreshed ? `Last refresh ${hhmm(refreshed)}` : page.refresh}</span>
+          </span>
         </header>
         <main>
           <header className="page-head">
@@ -128,6 +137,7 @@ function Shell({ apiKey, signOut, scope }: { apiKey: string; signOut: () => void
                 reload={scope?.reload ?? (async () => {})} select={scope?.select} startCreating={creating} doneCreating={() => setCreating(false)} />
             ) : page.name === "API Health" ? <Ops apiKey={apiKey} signOut={signOut} />
               : page.name === "API Endpoints" ? <Endpoints apiKey={apiKey} signOut={signOut} />
+              : page.name === "Database" ? <Database apiKey={apiKey} signOut={signOut} />
               : page.name === "Infra" ? <Infra apiKey={apiKey} signOut={signOut} />
               : page.name === "Funnels" ? <Funnels apiKey={apiKey} signOut={signOut} />
               : page.name === "Events" ? <Events apiKey={apiKey} signOut={signOut} />

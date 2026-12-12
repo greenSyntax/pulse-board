@@ -96,3 +96,28 @@ export function HeaderControls({ range, filters, active = 0, storageKey }:
     </>
   );
 }
+
+// Times are shown on a 12-hour clock with no space before the period: 11:00PM, 12 Dec 11:00PM.
+function parts(iso: string, timeZone: string | undefined, extra: Intl.DateTimeFormatOptions) {
+  return Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", { timeZone, hour: "numeric", minute: "2-digit", hour12: true, ...extra })
+      .formatToParts(new Date(iso)).map((x) => [x.type, x.value]),
+  );
+}
+export const clock = (iso: string, timeZone?: string, seconds = false) => {
+  const p = parts(iso, timeZone, seconds ? { second: "2-digit" } : {});
+  return `${p.hour}:${p.minute}${seconds ? `:${p.second}` : ""}${String(p.dayPeriod).toUpperCase()}`;
+};
+/** 12 Dec 11:00PM, or 12 Dec 2026 11:00PM with the year. */
+export const dateClock = (iso: string, timeZone?: string, year = false, seconds = false) => {
+  const p = parts(iso, timeZone, { day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}), ...(seconds ? { second: "2-digit" } : {}) });
+  return `${p.day} ${p.month}${year ? ` ${p.year}` : ""} ${p.hour}:${p.minute}${seconds ? `:${p.second}` : ""}${String(p.dayPeriod).toUpperCase()}`;
+};
+
+// Page content with an optional detail panel on the right. The left column keeps the page's
+// 20px rhythm between cards, which a plain wrapper div would lose.
+export function PageBody<T>({ picked, point, panel, children }:
+  { picked?: string; point?: T; panel: (p: T) => React.ReactNode; children: React.ReactNode }) {
+  if (!picked || !point) return <>{children}</>;
+  return <div className="split"><div className="view-col">{children}</div>{panel(point)}</div>;
+}

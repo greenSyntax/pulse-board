@@ -3,7 +3,8 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { createPortal } from "react-dom";
 import { Unauthorized } from "./api";
 import { Chart } from "./Chart";
-import { Loader, num, percent, Table, Tile } from "./ui";
+import { clock, Loader, num, percent, Table, Tile } from "./ui";
+import { markRefreshed } from "./refreshed";
 
 interface Step { event: string; filter?: { key: string; value: string } }
 interface Def { id?: number; name: string; steps: Step[]; window_hours: number }
@@ -63,7 +64,7 @@ function useFunnelRun(call: Call, def: Def, days: number, platform: string, auto
     try {
       const q = new URLSearchParams({ days: String(days), interval: days > 120 ? "week" : "day", ...(platform && { platform }) });
       const out = await call(`funnels/query?${q}`, { method: "POST", body: JSON.stringify({ steps: cleanSteps(def.steps), window_hours: def.window_hours }) });
-      if (mine === seq.current) { setResult(out); setUpdatedAt(new Date()); }
+      if (mine === seq.current) { setResult(out); setUpdatedAt(new Date()); markRefreshed(); }
     } catch (e) {
       if (mine === seq.current && !(e instanceof Unauthorized)) setError((e as Error).message);
     } finally {
@@ -250,7 +251,7 @@ function FunnelDetail({ call, def, onEdit, onDelete }: { call: Call; def: Def; o
       <div className="detail-bar">
         <Filters days={days} setDays={setDays} platform={platform} setPlatform={setPlatform} />
         <span className="actions">
-          {updatedAt && <span className="note-line">Updated {updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>}
+          {updatedAt && <span className="note-line">Updated {clock(updatedAt.toISOString())}</span>}
           <button disabled={running} onClick={() => run()}><RefreshCw size={14} aria-hidden="true" className={running ? "spinning" : undefined} /> {running ? "Refreshing…" : "Refresh"}</button>
           <button disabled={!result} onClick={() => setOpen(true)}><BarChart3 size={14} aria-hidden="true" /> Details</button>
         </span>
