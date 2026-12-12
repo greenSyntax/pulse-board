@@ -3,7 +3,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { createPortal } from "react-dom";
 import { Unauthorized } from "./api";
 import { Chart } from "./Chart";
-import { num, percent, Table, Tile } from "./ui";
+import { Loader, num, percent, Table, Tile } from "./ui";
 
 interface Step { event: string; filter?: { key: string; value: string } }
 interface Def { id?: number; name: string; steps: Step[]; window_hours: number }
@@ -251,12 +251,12 @@ function FunnelDetail({ call, def, onEdit, onDelete }: { call: Call; def: Def; o
         <Filters days={days} setDays={setDays} platform={platform} setPlatform={setPlatform} />
         <span className="actions">
           {updatedAt && <span className="note-line">Updated {updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>}
-          <button disabled={running} onClick={() => run()}><RefreshCw size={14} aria-hidden="true" /> {running ? "Refreshing…" : "Refresh"}</button>
+          <button disabled={running} onClick={() => run()}><RefreshCw size={14} aria-hidden="true" className={running ? "spinning" : undefined} /> {running ? "Refreshing…" : "Refresh"}</button>
           <button disabled={!result} onClick={() => setOpen(true)}><BarChart3 size={14} aria-hidden="true" /> Details</button>
         </span>
       </div>
       {error && <p className="error">{error}</p>}
-      {running && !result && <p className="empty">Running…</p>}
+      {running && !result && <Loader label="Running funnel…" />}
       {result && (
         <>
           <Headline r={result.data} />
@@ -426,6 +426,7 @@ export function Funnels({ apiKey, signOut }: { apiKey: string; signOut: () => vo
         actions,
       )}
       {error && <p className="error">{error}</p>}
+      {!saved && !error && <section className="card"><Loader label="Loading funnels…" /></section>}
       {saved && saved.length === 0 && (
         <section className="card empty-state">
           <Filter size={28} aria-hidden="true" />

@@ -1,5 +1,15 @@
 import type { LucideIcon } from "lucide-react";
 
+/** A small spinner with a label, for any wait longer than a blink. */
+export function Loader({ label = "Loading…", inline = false }: { label?: string; inline?: boolean }) {
+  return (
+    <div className={inline ? "loader inline" : "loader"} role="status" aria-live="polite">
+      <span className="spinner" aria-hidden="true" />
+      <span>{label}</span>
+    </div>
+  );
+}
+
 export const num = (v: number) => new Intl.NumberFormat("en", { notation: v >= 10_000 ? "compact" : "standard", maximumFractionDigits: 1 }).format(v);
 export const ms = (v: number | null) => (v == null ? "–" : v >= 1000 ? `${(v / 1000).toFixed(2)} s` : `${Math.round(v)} ms`);
 export const msValue = (v: number) => ms(v);

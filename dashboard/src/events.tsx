@@ -1,7 +1,7 @@
 import { Check, ChevronDown, ChevronUp, Copy, MousePointerClick, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Unauthorized } from "./api";
-import { num } from "./ui";
+import { Loader, num } from "./ui";
 
 interface Row {
   ts: string;
@@ -16,7 +16,7 @@ interface Row {
 }
 interface Page { rows: Row[]; has_more: boolean }
 
-const PAGE = 50;
+const PAGE = 20;
 const NAMES: Record<string, string> = { ios: "iOS", android: "Android", web: "Web", desktop: "Desktop" };
 // "12 Dec 7:32PM"
 const time = (iso: string) => {
@@ -62,7 +62,7 @@ const summary = (p: Row["properties"]) => {
 export function Events({ apiKey, signOut }: { apiKey: string; signOut: () => void }) {
   const [days, setDays] = useState(DEFAULT_DAYS);
   const [draft, setDraft] = useState<Filters>(EMPTY);
-  const [showFilters, setShowFilters] = useState(() => localStorage.getItem("pulse.events.filters") !== "hidden");
+  const [showFilters, setShowFilters] = useState(() => localStorage.getItem("pulse.events.filters") === "shown");
   const [names, setNames] = useState<string[]>([]);
   const [rows, setRows] = useState<Row[]>([]);
   const [more, setMore] = useState(false);
@@ -163,7 +163,7 @@ export function Events({ apiKey, signOut }: { apiKey: string; signOut: () => voi
 
   return (
     <>
-      <section className="card">
+      <div className="events-bar">
         <div className="search">
           <label className="field grow">
             <Search size={16} />
@@ -177,11 +177,11 @@ export function Events({ apiKey, signOut }: { apiKey: string; signOut: () => voi
             {showFilters ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
           </button>
           <button onClick={() => setReload((n) => n + 1)} title="Fetch the newest events">
-            <RefreshCw size={14} /> Refresh
+            <RefreshCw size={14} className={loading ? "spinning" : undefined} /> Refresh
           </button>
         </div>
         {showFilters && (
-          <div className="filters left" id="event-filters">
+          <div className="filters left card" id="event-filters">
             <label>
               Date
               <input type="date" value={draft.date} max={new Date().toLocaleDateString("en-CA")} onChange={(e) => set({ date: e.target.value })} />
@@ -220,7 +220,7 @@ export function Events({ apiKey, signOut }: { apiKey: string; signOut: () => voi
             {anyFilter && <button onClick={() => { setDraft(EMPTY); setDays(DEFAULT_DAYS); }}><X size={14} /> Clear all</button>}
           </div>
         )}
-      </section>
+      </div>
 
       {error && <p className="error">{error}</p>}
       <div className="split">
@@ -230,9 +230,9 @@ export function Events({ apiKey, signOut }: { apiKey: string; signOut: () => voi
             <span className="count">{loading && rows.length === 0 ? "Loading…" : `${num(rows.length)}${more ? "+" : ""} shown, newest first`}</span>
           </h2>
           {rows.length === 0 ? (
-            !loading && <p className="empty">{anyFilter ? "No events match these filters in this range." : "No events in this range."}</p>
+            loading ? <Loader label="Loading events…" /> : <p className="empty">{anyFilter ? "No events match these filters in this range." : "No events in this range."}</p>
           ) : (
-            <div className="scroll tall" ref={list}>
+            <div className={loading ? "scroll tall busy" : "scroll tall"} ref={list} aria-busy={loading}>
               <table className="left">
                 <thead>
                   <tr><th>Time</th><th>Event</th><th>Platform</th><th>Version</th><th>User</th><th>Properties</th></tr>
@@ -255,7 +255,7 @@ export function Events({ apiKey, signOut }: { apiKey: string; signOut: () => voi
           )}
           {more && (
             <div className="more">
-              <button onClick={loadMore} disabled={loading}>{loading ? "Loading…" : `Load ${PAGE} more`}</button>
+              <button onClick={loadMore} disabled={loading}>{loading ? <Loader label="Loading…" inline /> : `Load ${PAGE} more`}</button>
             </div>
           )}
           <p className="note-line">
