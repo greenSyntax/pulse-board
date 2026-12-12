@@ -1,5 +1,6 @@
 import { CalendarDays, CalendarRange, Magnet, MonitorSmartphone, Repeat, Sun, Timer, UserCheck, UserPlus, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { Unauthorized } from "./api";
 import { Chart, type Series } from "./Chart";
 import { num, percent, Table, Tile } from "./ui";
@@ -84,6 +85,8 @@ async function fetchView(
 }
 
 export function Product({ view, apiKey, signOut }: { view: View; apiKey: string; signOut: () => void }) {
+  const [actions, setActions] = useState<HTMLElement | null>(null);
+  useEffect(() => setActions(document.getElementById("page-actions")), []);
   const [days, setDays] = useState(30);
   const [interval, setInterval_] = useState("");
   const [platform, setPlatform] = useState("");
@@ -110,7 +113,7 @@ export function Product({ view, apiKey, signOut }: { view: View; apiKey: string;
 
   return (
     <>
-      <div className="filters">
+      {actions && createPortal(<div className="filters">
         <label>
           Range
           <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
@@ -144,7 +147,7 @@ export function Product({ view, apiKey, signOut }: { view: View; apiKey: string;
             </select>
           </label>
         )}
-      </div>
+      </div>, actions)}
       {error && <p className="error">Could not refresh: {error}</p>}
       {/* Never draw one tab's data in another while the new data loads. */}
       {!data || data.view !== view ? !error && <p className="empty">Loading…</p> : <Views data={data} />}
