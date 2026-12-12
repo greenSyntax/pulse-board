@@ -16,6 +16,7 @@ type projectRow struct {
 	Timezone  string    `json:"timezone"`
 	CreatedAt time.Time `json:"created_at"`
 	Platforms int       `json:"platforms"`
+	Sources   []appRow  `json:"sources"`
 }
 
 // projectRoutes lists and creates apps (a project is one app: Broco, Nemoo). Only the owner key
@@ -26,10 +27,7 @@ func projectRoutes(mux *http.ServeMux, db *pgxpool.Pool, keys *keyring) {
 			fail(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
-		rows, err := db.Query(r.Context(), `
-			SELECT p.id, p.name, p.timezone, p.created_at, count(s.id)::int
-			FROM projects p LEFT JOIN sources s ON s.project_id = p.id
-			GROUP BY p.id ORDER BY p.created_at, p.id`)
+		rows, err := db.Query(r.Context(), `SELECT id, name, timezone, created_at FROM projects ORDER BY created_at, id`)
 		if err != nil {
 			slog.Error("list projects failed", "err", err)
 			fail(w, http.StatusServiceUnavailable, "unavailable")
@@ -37,14 +35,43 @@ func projectRoutes(mux *http.ServeMux, db *pgxpool.Pool, keys *keyring) {
 		}
 		defer rows.Close()
 		out := []projectRow{}
+		byID := map[int]int{}
 		for rows.Next() {
-			var p projectRow
-			if err := rows.Scan(&p.ID, &p.Name, &p.Timezone, &p.CreatedAt, &p.Platforms); err != nil {
+			p := projectRow{Sources: []appRow{}}
+			if err := rows.Scan(&p.ID, &p.Name, &p.Timezone, &p.CreatedAt); err != nil {
 				slog.Error("list projects failed", "err", err)
 				fail(w, http.StatusServiceUnavailable, "unavailable")
 				return
 			}
+			byID[p.ID] = len(out)
 			out = append(out, p)
+		}
+		rows.Close()
+		// Each platform with the prefix of its current key (the key itself is never stored).
+		src, err := db.Query(r.Context(), `
+			SELECT s.project_id, s.id, s.name, s.platform, k.prefix, s.created_at
+			FROM sources s JOIN LATERAL (
+				SELECT prefix FROM api_keys WHERE source_id = s.id AND revoked_at IS NULL
+				ORDER BY created_at DESC LIMIT 1) k ON true
+			ORDER BY s.created_at, s.id`)
+		if err != nil {
+			slog.Error("list projects failed", "err", err)
+			fail(w, http.StatusServiceUnavailable, "unavailable")
+			return
+		}
+		defer src.Close()
+		for src.Next() {
+			var project int
+			var a appRow
+			if err := src.Scan(&project, &a.ID, &a.Name, &a.Platform, &a.KeyPrefix, &a.CreatedAt); err != nil {
+				slog.Error("list projects failed", "err", err)
+				fail(w, http.StatusServiceUnavailable, "unavailable")
+				return
+			}
+			if i, ok := byID[project]; ok {
+				out[i].Sources = append(out[i].Sources, a)
+				out[i].Platforms++
+			}
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"data": out})
 	})
@@ -80,6 +107,6 @@ func projectRoutes(mux *http.ServeMux, db *pgxpool.Pool, keys *keyring) {
 			fail(w, http.StatusServiceUnavailable, "unavailable")
 			return
 		}
-		writeJSON(w, http.StatusCreated, map[string]any{"data": projectRow{ID: id, Name: in.Name, Timezone: in.Timezone, CreatedAt: time.Now()}})
+		writeJSON(w, http.StatusCreated, map[string]any{"data": projectRow{ID: id, Name: in.Name, Timezone: in.Timezone, CreatedAt: time.Now(), Sources: []appRow{}}})
 	})
 }

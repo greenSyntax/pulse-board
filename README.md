@@ -105,7 +105,7 @@ docker compose --project-directory deploy up -d pulse
 ```
 
    Then open the dashboard (see "Open the dashboard"), sign in with the owner key, create your app, and add its platforms
-   under **Platforms**. Each platform key is shown once, so copy it then. The owner key only reads and manages; it cannot
+   under **Settings → Apps**. Each platform key is shown once, so copy it then. The owner key only reads and manages; it cannot
    send events, and it must never go into an app.
 
    Without the dashboard, the command line still works (one project per app, each with its own read key):
@@ -210,7 +210,7 @@ Requests rejected before reaching a route (such as a failed sign-in check on a w
 
 ## Send data from a web app, Electron, iOS, Android or desktop
 
-An app is one product (Broco, Nemoo). Choose it in the sidebar, then add one platform per OS under **Settings → Platforms**
+An app is one product (Broco, Nemoo). Choose it in the sidebar, then add one platform per OS under **Settings → Apps**
 (or on the command line `create-key <project> write web|ios|android|desktop <name>`). Each platform gets its own key, shown once,
 and the server takes the platform from the key. A client app needs only two things: Pulse's URL and that platform's key. Keys for apps are not secret
 (they ship inside the app); the read key and backend (`sk_`) keys are.

@@ -9,6 +9,6 @@ window.fetch = (input, init) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.pathname : input.url;
   if (!active || !url.startsWith("/v1/")) return original(input, init);
   const headers = new Headers(init?.headers);
-  headers.set("x-pulse-app", String(active));
+  if (!headers.has("x-pulse-app")) headers.set("x-pulse-app", String(active)); // a call may name another app
   return original(input, { ...init, headers });
 };

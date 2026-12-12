@@ -1,4 +1,4 @@
-import { StrictMode, useCallback, useEffect, useState } from "react";
+import { Fragment, StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Activity, ChevronRight, Filter, KeyRound, ListTree, LogOut, MousePointerClick, PanelLeftClose, PanelLeftOpen, Repeat, Server, Smartphone, TrendingUp,
@@ -6,8 +6,7 @@ import {
 } from "lucide-react";
 import "./scope";
 import { setActiveApp } from "./scope";
-import { NewApp, type Project } from "./switcher";
-import { Apps } from "./apps";
+import { Apps, CreateApp, type Project } from "./apps";
 import { Events } from "./events";
 import { Funnels } from "./funnels";
 import { Ops } from "./ops";
@@ -16,7 +15,7 @@ import { Loader } from "./ui";
 import "./fonts/fonts.css";
 import "./style.css";
 
-type Page = { name: "Growth" | "Engagement" | "Retention" | "Funnels" | "Events" | "Ops" | "Platforms"; icon: LucideIcon; about: string; group: string; refresh: string };
+type Page = { name: "Growth" | "Engagement" | "Retention" | "Funnels" | "Events" | "Ops" | "Apps"; icon: LucideIcon; about: string; group: string; refresh: string };
 
 const PAGES: Page[] = [
   { name: "Growth", icon: TrendingUp, about: "Active people, new people and where they come from", group: "Product", refresh: "Refreshes every 5 min" },
@@ -24,14 +23,14 @@ const PAGES: Page[] = [
   { name: "Retention", icon: Repeat, about: "How many people come back after their first day", group: "Product", refresh: "Refreshes every 5 min" },
   { name: "Funnels", icon: Filter, about: "Where people drop off between steps", group: "Product", refresh: "Runs when you open a funnel" },
   { name: "Events", icon: ListTree, about: "Search the raw events your apps send", group: "Product", refresh: "Updates when you search" },
-  { name: "Platforms", icon: Smartphone, about: "Add iOS, Android, web, desktop and backend, and get the key each one sends events with", group: "Settings", refresh: "Keys are shown once" },
+  { name: "Apps", icon: Smartphone, about: "Your apps and the platforms (iOS, Android, desktop, backend) that send their data", group: "Settings", refresh: "Keys are shown once" },
   { name: "Ops", icon: Server, about: "API traffic, errors, latency and the database", group: "System", refresh: "Refreshes every minute" },
 ];
 
-type Scope = { projects: Project[]; appId: number; select: (id: number) => void; created: (p: Project) => void };
+type Scope = { projects: Project[]; appId: number; select: (id: number) => void; reload: () => Promise<void> };
 
 function Shell({ apiKey, signOut, scope }: { apiKey: string; signOut: () => void; scope?: Scope }) {
-  const [adding, setAdding] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [page, setPage] = useState<Page>(() => {
     const saved = location.hash.slice(1);
     return PAGES.find((p) => p.name.toLowerCase() === saved) ?? PAGES[0];
@@ -53,7 +52,10 @@ function Shell({ apiKey, signOut, scope }: { apiKey: string; signOut: () => void
           <div className="app-switch nav-label">
             <label>App
               <select value={scope.appId} aria-label="Active app"
-                onChange={(e) => { if (e.target.value === "new") setAdding(true); else { setAdding(false); scope.select(Number(e.target.value)); } }}>
+                onChange={(e) => {
+                  if (e.target.value === "new") { setPage(PAGES.find((x) => x.name === "Apps")!); history.replaceState(null, "", "#apps"); setCreating(true); }
+                  else scope.select(Number(e.target.value));
+                }}>
                 {scope.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 <option value="new">+ New app…</option>
               </select>
@@ -94,7 +96,7 @@ function Shell({ apiKey, signOut, scope }: { apiKey: string; signOut: () => void
             <ChevronRight size={14} aria-hidden />
             <span aria-current="page">{page.name}</span>
           </nav>
-          <span className="live">{page.name !== "Funnels" && page.name !== "Events" && page.name !== "Platforms" && <span className="live-dot" />}{page.refresh}</span>
+          <span className="live">{page.name !== "Funnels" && page.name !== "Events" && page.name !== "Apps" && <span className="live-dot" />}{page.refresh}</span>
         </header>
         <main>
           <header className="page-head">
@@ -105,18 +107,15 @@ function Shell({ apiKey, signOut, scope }: { apiKey: string; signOut: () => void
             {/* Pages may put their main action here, beside the title (see funnels.tsx). */}
             <div id="page-actions" className="page-actions" />
           </header>
-          {adding && scope ? (
-            <NewApp apiKey={apiKey} first={false} signOut={signOut} onCancel={() => setAdding(false)}
-              onCreated={(p) => { setAdding(false); scope.created(p); setPage(PAGES.find((x) => x.name === "Platforms")!); history.replaceState(null, "", "#platforms"); }} />
-          ) : (
-            <div key={scope?.appId ?? 0}>
-              {page.name === "Platforms" ? <Apps apiKey={apiKey} signOut={signOut} />
-            : page.name === "Ops" ? <Ops apiKey={apiKey} signOut={signOut} />
-            : page.name === "Funnels" ? <Funnels apiKey={apiKey} signOut={signOut} />
-            : page.name === "Events" ? <Events apiKey={apiKey} signOut={signOut} />
-            : <Product view={page.name as View} apiKey={apiKey} signOut={signOut} />}
-            </div>
-          )}
+          <Fragment key={scope?.appId ?? 0}>
+            {page.name === "Apps" ? (
+              <Apps apiKey={apiKey} signOut={signOut} owner={!!scope} activeId={scope?.appId ?? 0} projects={scope?.projects}
+                reload={scope?.reload ?? (async () => {})} select={scope?.select} startCreating={creating} doneCreating={() => setCreating(false)} />
+            ) : page.name === "Ops" ? <Ops apiKey={apiKey} signOut={signOut} />
+              : page.name === "Funnels" ? <Funnels apiKey={apiKey} signOut={signOut} />
+              : page.name === "Events" ? <Events apiKey={apiKey} signOut={signOut} />
+              : <Product view={page.name as View} apiKey={apiKey} signOut={signOut} />}
+          </Fragment>
         </main>
       </div>
     </div>
@@ -136,14 +135,11 @@ function App() {
     setProjects(undefined);
   }, []);
 
-  useEffect(() => {
-    if (!key) return;
-    let live = true;
-    fetch("/v1/projects", { headers: { authorization: `Bearer ${key}` } })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((b) => live && setProjects(b ? b.data : null), () => live && setProjects(null));
-    return () => { live = false; };
+  const load = useCallback(async () => {
+    const res = await fetch("/v1/projects", { headers: { authorization: `Bearer ${key}` } }).catch(() => null);
+    setProjects(res?.ok ? (await res.json()).data : null);
   }, [key]);
+  useEffect(() => { if (key) load(); }, [key, load]);
 
   const current = projects?.find((p) => p.id === appId) ?? projects?.[0];
   // Set during render so pages see the app before their first request.
@@ -153,13 +149,10 @@ function App() {
   if (key && projects === undefined) return <Loader label="Opening dashboard…" fullscreen />;
   if (key && projects === null) return <Shell apiKey={key} signOut={signOut} />;
   if (key && projects && !current) {
-    return <NewApp apiKey={key} first signOut={signOut} onCancel={() => {}}
-      onCreated={(p) => { setProjects([p]); select(p.id); }} />;
+    return <CreateApp apiKey={key} first signOut={signOut} onDone={async (p) => { await load(); select(p.id); }} />;
   }
   if (key && projects && current) {
-    return <Shell apiKey={key} signOut={signOut}
-      scope={{ projects, appId: current.id, select,
-        created: (p) => { setProjects([...projects, p]); select(p.id); } }} />;
+    return <Shell apiKey={key} signOut={signOut} scope={{ projects, appId: current.id, select, reload: load }} />;
   }
   return (
     <form className="card login" onSubmit={(e) => {
