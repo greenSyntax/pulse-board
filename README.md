@@ -202,10 +202,12 @@ pulse.mongo(mongoClient);      // client created with { monitorCommands: true }
 Requests rejected before reaching a route (such as a failed sign-in check on a whole router) appear as
 `(unmatched)` with their status code.
 
-## Send data from a web app, Electron or iOS
+## Send data from a web app, Electron, iOS, Android or desktop
 
-Create a write key for the app's platform (`create-key <project> write web|ios|android|desktop <name>`). Keys for apps are
-not secret (they ship inside the app); the read key and backend keys are.
+Create one app per platform in the dashboard (**Settings → Apps → Create New App**, or on the command line
+`create-key <project> write web|ios|android|desktop <name>`). Each app gets its own key, shown once, and the server takes the
+platform from the key. A client app needs only two things: Pulse's URL and that app's key. Keys for apps are not secret
+(they ship inside the app); the read key and backend (`sk_`) keys are.
 
 Web (copy [sdks/web/src/pulse.ts](sdks/web/src/pulse.ts); no dependencies):
 
@@ -225,6 +227,31 @@ Pulse.identify(user.id, traits: ["signed_up_at": "2025-03-02T10:00:00Z"])   // e
 Pulse.track("first_log", ["source": "widget"])
 Pulse.screen("Home")
 Pulse.reset()                                                               // on sign-out
+```
+
+### Desktop
+
+Create an app with platform **Desktop**, then use the library that matches the app:
+
+- **Electron, Tauri or any web-view app:** use the web library above in the renderer, with the Desktop key. It sends
+  `app_version` and keeps its own queue, so nothing else is needed.
+- **macOS (Swift):** use the Swift package from the iOS section with the Desktop key.
+- **Anything else (Windows, Linux native):** there is no library yet. Implement
+  [docs/SDK_CONTRACT.md](docs/SDK_CONTRACT.md) (`POST {url}/v1/batch` with `Authorization: Bearer <key>`); the libraries in
+  [sdks](sdks) are working references.
+
+### Android
+
+The Android library is still to do (see Status), so there is nothing to add to Gradle yet. Create an app with platform
+**Android** now so the key is ready. Until the library exists, either port [sdks/ios](sdks/ios) following
+[docs/SDK_CONTRACT.md](docs/SDK_CONTRACT.md), or send batches yourself. The setup will match the other platforms:
+
+```kotlin
+// Planned shape, not yet implemented: the same four calls as the other libraries.
+Pulse.configure(context, url = "https://pulse.example.com", key = "pk_…")
+Pulse.identify(user.id)      // every launch while signed in
+Pulse.track("first_log")
+Pulse.reset()                // on sign-out
 ```
 
 Adding Pulse to an app people already use? Pass `existingInstall: true` so they are not counted as new users. Delete a
