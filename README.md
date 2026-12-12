@@ -9,7 +9,7 @@ database, one dashboard, a public read API, and client libraries that send event
 | Area | Metrics |
 | --- | --- |
 | **Growth** | total, new and active users, MAU, new users by platform, channel (organic or paid) and country |
-| **Engagement** | DAU / WAU / MAU, stickiness, sessions, sessions per user, median session length, crash-free users, top events and screens |
+| **Engagement** | DAU / WAU / MAU, stickiness, sessions, sessions per user, median session length |
 | **Retention** | D1 / D7 / D14 / D30, retention curve, cohort heatmap (daily, weekly or monthly cohorts) |
 | **Funnels** | build your own (for example App Launch → Onboarding → Home → First Log): conversion, drop-off, time between steps |
 | **Ops** | requests per minute, 2xx / 4xx / 5xx, p50 / p90 / p95, per-endpoint table, uptime checks, MongoDB latency and slow queries, Redis hit rate, alerts |
@@ -45,22 +45,36 @@ docs/            SDK_CONTRACT.md, the format every library follows
 Design and decisions: [ARCHITECTURE.md](ARCHITECTURE.md). Library rules: [docs/SDK_CONTRACT.md](docs/SDK_CONTRACT.md).
 Working on the code with Claude Code: [CLAUDE.md](CLAUDE.md).
 
-## Set up the Pi
+## Clone and build on the Pi
 
-1. Flash **Raspberry Pi OS Lite 64-bit** to a USB 3 SSD and boot from it.
-2. Copy this folder to the Pi, then:
+The dashboard and the server are both built inside Docker, so the Pi needs only Git and Docker (no Go or Node install).
+The first build downloads images and compiles on the Pi, so expect several minutes and about 2 GB of disk.
+
+1. Flash **Raspberry Pi OS Lite 64-bit (trixie)** to a USB 3 SSD and boot from it. Do not run the database from an SD card.
+2. Clone the repository and install the host packages (Docker, rclone, zram swap):
+
+```bash
+sudo apt-get update && sudo apt-get install -y git
+```
+
+```bash
+git clone https://github.com/greenSyntax/pulse-board.git pulse && cd pulse
+```
 
 ```bash
 sudo scripts/pi-setup.sh
 ```
 
-3. Reboot, then create the config and set `POSTGRES_PASSWORD`:
+3. Reboot (the script may enable the memory cgroup, and you must log in again for the `docker` group). Then:
 
 ```bash
-cp deploy/.env.example deploy/.env
+cd pulse && cp deploy/.env.example deploy/.env
 ```
 
-4. Start the database and create the tables:
+Open `deploy/.env` and set `POSTGRES_PASSWORD` (generate one with `openssl rand -hex 24`). Keep `PULSE_BIND=127.0.0.1`
+and `PULSE_PORT=8080` unless you have a reason to change them.
+
+4. Start the database, create the tables, and copy the monitoring config:
 
 ```bash
 docker compose --project-directory deploy up -d --wait db
@@ -70,33 +84,17 @@ docker compose --project-directory deploy up -d --wait db
 scripts/migrate.sh
 ```
 
-## Run the Pulse server
-
-Build the image on your Mac (it is arm64, the same as the Pi) and copy it over. Adjust the host name:
-
-```bash
-docker compose --project-directory deploy build pulse
-```
-
-```bash
-docker save pulse:local | ssh pi@raspberrypi.local docker load
-```
-
-On the Pi, say what to watch, then start it:
-
 ```bash
 cp deploy/config/pulse.example.json deploy/config/pulse.json
 ```
 
-```bash
-scripts/migrate.sh
-```
+5. Build the Pulse image on the Pi and start it:
 
 ```bash
-docker compose --project-directory deploy up -d --no-build
+docker compose --project-directory deploy up -d --build pulse
 ```
 
-Create a project and its keys. Each key is shown once:
+6. Create a project and its keys. Each key is shown once, so copy it now:
 
 ```bash
 docker compose --project-directory deploy exec pulse /pulse create-project nemoo Asia/Kolkata
@@ -110,7 +108,50 @@ docker compose --project-directory deploy exec pulse /pulse create-key 1 write b
 docker compose --project-directory deploy exec pulse /pulse create-key 1 read
 ```
 
-- The dashboard is at `http://localhost:8080` on the Pi; paste the read key.
+7. Check it is up: `curl http://localhost:8080/healthz` on the Pi should answer `{"status":"ok"}`.
+
+### Update later
+
+```bash
+git pull
+```
+
+```bash
+docker compose --project-directory deploy up -d --build pulse
+```
+
+Run `scripts/migrate.sh` after a pull that adds files in `db/migrations/`. Any server or dashboard change needs the
+rebuild, because the dashboard is compiled into the image.
+
+### Build on a Mac instead
+
+If the Pi is too slow or short on memory, build on a Mac (Apple Silicon builds arm64, the same as the Pi) and copy the
+image over. Adjust the host name:
+
+```bash
+docker compose --project-directory deploy build pulse
+```
+
+```bash
+docker save pulse:local | ssh pi@raspberrypi.local docker load
+```
+
+Then start it on the Pi with `docker compose --project-directory deploy up -d --no-build`.
+
+### Open the dashboard
+
+The dashboard listens on the Pi's `127.0.0.1:8080` only, so open it from your laptop through an SSH tunnel and paste the
+read key:
+
+```bash
+ssh -L 8080:localhost:8080 pi@raspberrypi.local
+```
+
+Then browse to `http://localhost:8080`. To reach it from your phone or apps without a tunnel, use Cloudflare Tunnel
+(below) or set `PULSE_BIND` in `deploy/.env` to the Pi's Tailscale address; never to a public interface.
+
+### Configure monitoring
+
 - Edit `deploy/config/pulse.json` (health URL, collectors, alert limits) and restart `pulse` to apply it.
   Secrets go in `deploy/.env` and are referenced as `${NAME}`.
 - `ALERT_WEBHOOK_URL` can be an [ntfy](https://ntfy.sh) topic URL; for Slack set the notify `type` to `slack`.
@@ -120,7 +161,9 @@ docker compose --project-directory deploy exec pulse /pulse create-key 1 read
 
 ## Send data from a Node API
 
-Copy [sdks/node/src/pulse.ts](sdks/node/src/pulse.ts) into the service (it has no dependencies):
+Copy [sdks/node/src/pulse.ts](sdks/node/src/pulse.ts) into the service (it has no dependencies). Keep Pulse's address and
+the backend key in the service's environment, not in code: `PULSE_URL` (for example `http://pulse-host:8080`) and
+`PULSE_KEY` (a `sk_` backend key):
 
 ```ts
 const pulse = createPulse({ url: process.env.PULSE_URL!, key: process.env.PULSE_KEY!, service: "api" });
