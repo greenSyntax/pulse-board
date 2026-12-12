@@ -18,12 +18,18 @@ interface Page { rows: Row[]; has_more: boolean }
 
 const PAGE = 50;
 const NAMES: Record<string, string> = { ios: "iOS", android: "Android", web: "Web", desktop: "Desktop" };
-const time = (iso: string) =>
-  new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date(iso));
+// "12 Dec 7:32PM"
+const time = (iso: string) => {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true })
+      .formatToParts(new Date(iso)).map((x) => [x.type, x.value]),
+  );
+  return `${p.day} ${p.month} ${p.hour}:${p.minute}${String(p.dayPeriod).toUpperCase()}`;
+};
 const longTime = (iso: string) =>
   new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "medium" }).format(new Date(iso));
 
-const EMPTY = { q: "", platform: "", version: "", user: "", prop: "", value: "" };
+const EMPTY = { q: "", platform: "", version: "", user: "", prop: "", value: "", date: "" };
 type Filters = typeof EMPTY;
 const DEFAULT_DAYS = 30;
 
@@ -70,7 +76,7 @@ export function Events({ apiKey, signOut }: { apiKey: string; signOut: () => voi
 
   const filters = useDebounced(draft, 350);
   const set = (patch: Partial<Filters>) => setDraft((d) => ({ ...d, ...patch }));
-  const activeCount = [draft.platform, draft.version, draft.user, draft.prop].filter(Boolean).length + (days !== DEFAULT_DAYS ? 1 : 0);
+  const activeCount = [draft.platform, draft.version, draft.user, draft.prop, draft.date].filter(Boolean).length + (!draft.date && days !== DEFAULT_DAYS ? 1 : 0);
   const anyFilter = activeCount > 0 || !!draft.q;
 
   const toggleFilters = () => {
@@ -95,7 +101,9 @@ export function Events({ apiKey, signOut }: { apiKey: string; signOut: () => voi
 
   const query = useCallback(
     (offset: number) => {
-      const q: Record<string, string> = { days: String(days), limit: String(PAGE), offset: String(offset) };
+      const q: Record<string, string> = { limit: String(PAGE), offset: String(offset) };
+      // A picked date is one day in the project's time zone and replaces the range.
+      if (filters.date) { q.from = filters.date; q.to = filters.date; } else q.days = String(days);
       if (filters.q) q.q = filters.q.trim();
       if (filters.platform) q.platform = filters.platform;
       if (filters.version) q.app_version = filters.version.trim();
@@ -175,8 +183,12 @@ export function Events({ apiKey, signOut }: { apiKey: string; signOut: () => voi
         {showFilters && (
           <div className="filters left" id="event-filters">
             <label>
+              Date
+              <input type="date" value={draft.date} max={new Date().toLocaleDateString("en-CA")} onChange={(e) => set({ date: e.target.value })} />
+            </label>
+            <label>
               Range
-              <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
+              <select value={days} disabled={!!draft.date} onChange={(e) => setDays(Number(e.target.value))}>
                 <option value={1}>Today</option>
                 <option value={7}>Last 7 days</option>
                 <option value={30}>Last 30 days</option>
@@ -233,7 +245,7 @@ export function Events({ apiKey, signOut }: { apiKey: string; signOut: () => voi
                       <td><code>{r.event}</code></td>
                       <td>{NAMES[r.platform] ?? r.platform}</td>
                       <td>{r.app_version ?? "–"}</td>
-                      <td className="who">{r.user_id ?? r.distinct_id.slice(0, 8)}</td>
+                      <td className="who" title={r.user_id ?? r.distinct_id}>{(r.user_id ?? r.distinct_id).slice(-4)}</td>
                       <td className="props">{summary(r.properties)}</td>
                     </tr>
                   ))}
@@ -261,7 +273,10 @@ export function Events({ apiKey, signOut }: { apiKey: string; signOut: () => voi
           ) : (
             <>
               <h2>
-                <code className="detail-name">{current.event}</code>
+                <span className="id-row">
+                  <code className="detail-name">{current.event}</code>
+                  <CopyIcon value={current.event} label="Copy event name" />
+                </span>
                 <button onClick={copy} title="Copy this event as JSON">
                   {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? "Copied" : "Copy JSON"}
                 </button>
