@@ -65,14 +65,16 @@ git clone https://github.com/greenSyntax/pulse-board.git pulse && cd pulse
 sudo scripts/pi-setup.sh
 ```
 
-3. Reboot (the script may enable the memory cgroup, and you must log in again for the `docker` group). Then:
+3. Reboot. The script adds you to the `docker` group and may enable the memory cgroup, and both need a fresh login. Check:
+   `docker ps` must work without `sudo`, and `cat /sys/fs/cgroup/cgroup.controllers` must list `memory`. Then:
 
 ```bash
 cd pulse && cp deploy/.env.example deploy/.env
 ```
 
 Open `deploy/.env` and set `POSTGRES_PASSWORD` (generate one with `openssl rand -hex 24`). Keep `PULSE_BIND=127.0.0.1`
-and `PULSE_PORT=8080` unless you have a reason to change them.
+and `PULSE_PORT=8080` unless you have a reason to change them (see [Open the dashboard](#open-the-dashboard)).
+In `deploy/config/pulse.json` (step 4) change the probe URL and remove the collectors you do not use.
 
 4. Start the database, create the tables, and copy the monitoring config:
 
@@ -109,6 +111,17 @@ docker compose --project-directory deploy exec pulse /pulse create-key 1 read
 ```
 
 7. Check it is up: `curl http://localhost:8080/healthz` on the Pi should answer `{"status":"ok"}`.
+   (If you changed `PULSE_BIND`, use that address instead of `localhost`.)
+
+### Troubleshooting the Pi setup
+
+| Symptom | Cause and fix |
+|---|---|
+| `permission denied ... /var/run/docker.sock` | You are not in the `docker` group yet. Run `sudo usermod -aG docker $USER`, then log out and back in (or reboot). Check with `id -nG`. |
+| `pi-setup.sh` printed `WARNING: zramswap did not start` | Compressed swap is optional and Pulse runs without it. See why with `journalctl -u zramswap -n 20 --no-pager`. |
+| `memory cgroup` is off (`cgroup.controllers` has no `memory`) | Add `cgroup_enable=memory` to the end of the single line in `/boot/firmware/cmdline.txt` and reboot. Rerunning the script does this once. |
+| `Invalid ip address` when starting `pulse` | `PULSE_BIND` holds a placeholder such as `100.x.x.x`. Put the real address (see below). |
+| Another device cannot reach `http://<pi-ip>:8080` | `PULSE_BIND=127.0.0.1` listens on the Pi only. Bind to the address you connect to, then run `docker compose --project-directory deploy up -d pulse`. |
 
 ### Update later
 
@@ -140,15 +153,30 @@ Then start it on the Pi with `docker compose --project-directory deploy up -d --
 
 ### Open the dashboard
 
-The dashboard listens on the Pi's `127.0.0.1:8080` only, so open it from your laptop through an SSH tunnel and paste the
-read key:
+By default the dashboard listens on the Pi's `127.0.0.1:8080` only. Pick one way in:
 
-```bash
-ssh -L 8080:localhost:8080 pi@raspberrypi.local
-```
+- **SSH tunnel** (nothing to change): `ssh -L 8080:localhost:8080 pi@raspberrypi.local`, then browse to
+  `http://localhost:8080` and paste the read key.
+- **Tailscale** (phone, laptop and other servers): install Tailscale on the Pi and on the other device, then bind Pulse to
+  the Pi's Tailscale address:
 
-Then browse to `http://localhost:8080`. To reach it from your phone or apps without a tunnel, use Cloudflare Tunnel
-(below) or set `PULSE_BIND` in `deploy/.env` to the Pi's Tailscale address; never to a public interface.
+  ```bash
+  tailscale ip -4
+  ```
+
+  Set `PULSE_BIND` in `deploy/.env` to the address it prints (a real `100.x.y.z` value, not a placeholder), apply it, and
+  open `http://<that address>:8080`:
+
+  ```bash
+  docker compose --project-directory deploy up -d pulse
+  ```
+
+  Once `PULSE_BIND` is not `127.0.0.1`, `http://localhost:8080` stops working on the Pi. Use the bound address for
+  `curl` and for any program on the Pi that talks to Pulse. iOS blocks plain `http://` by default (App Transport
+  Security), so an iPhone app needs an exception for that host, or HTTPS through Cloudflare Tunnel.
+- **Cloudflare Tunnel** (public HTTPS, for apps on the internet): see [Cloudflare Tunnel](#cloudflare-tunnel) below.
+
+Never bind to a public interface. `PULSE_BIND=0.0.0.0` is acceptable only on a Pi with no port forwarded and no public IP.
 
 ### Configure monitoring
 
@@ -263,11 +291,24 @@ Nightly at 03:00 (`crontab -e`, adjust the path):
 
 ## Cloudflare Tunnel
 
-Create a tunnel in Cloudflare Zero Trust, put its token in `TUNNEL_TOKEN`, then:
+1. In Cloudflare Zero Trust, create a tunnel and copy its token into `TUNNEL_TOKEN` in `deploy/.env`.
+2. Add a public hostname (use a subdomain such as `pulse.example.com`, not a domain that serves something else). Set the
+   service type to **HTTP** and the URL to match where `cloudflared` runs:
+
+   | `cloudflared` runs | Service URL |
+   |---|---|
+   | In Docker, from this repo's compose profile | `http://pulse:8080` (works whatever `PULSE_BIND` is) |
+   | Directly on the Pi | the address Pulse is bound to, e.g. `http://100.107.251.52:8080`; `localhost` fails unless `PULSE_BIND` is `127.0.0.1` or `0.0.0.0` |
+
+3. Start it:
 
 ```bash
 docker compose --project-directory deploy --profile tunnel up -d
 ```
 
-In the tunnel's public hostnames, point your ingest and dashboard host names at `http://pulse:8080`.
+A **502 Bad gateway** means the tunnel is up but cannot reach Pulse: the service URL is wrong for where `cloudflared`
+runs (`pulse` only resolves inside Docker). Run
+`docker compose --project-directory deploy --profile tunnel ps` and `docker logs --tail 15 pulse-cloudflared-1`; the log
+names the address it could not dial.
+
 Put the dashboard host name behind Cloudflare Access for a second login. Do not publish the database.
