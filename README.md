@@ -96,17 +96,23 @@ cp deploy/config/pulse.example.json deploy/config/pulse.json
 docker compose --project-directory deploy up -d --build pulse
 ```
 
-6. Create a project and its keys. Each key is shown once, so copy it now:
+6. Set an owner key. It signs you in to the dashboard across all your apps (Broco, Nemoo, ...) and lets you create apps and
+   platform keys there. Add it to `deploy/.env`, keep it secret, and restart Pulse:
+
+```bash
+echo "PULSE_OWNER_KEY=$(openssl rand -hex 24)" >> deploy/.env
+docker compose --project-directory deploy up -d pulse
+```
+
+   Then open the dashboard (see "Open the dashboard"), sign in with the owner key, create your app, and add its platforms
+   under **Platforms**. Each platform key is shown once, so copy it then. The owner key only reads and manages; it cannot
+   send events, and it must never go into an app.
+
+   Without the dashboard, the command line still works (one project per app, each with its own read key):
 
 ```bash
 docker compose --project-directory deploy exec pulse /pulse create-project nemoo Asia/Kolkata
-```
-
-```bash
 docker compose --project-directory deploy exec pulse /pulse create-key 1 write backend nemoo-api
-```
-
-```bash
 docker compose --project-directory deploy exec pulse /pulse create-key 1 read
 ```
 
@@ -156,7 +162,7 @@ Then start it on the Pi with `docker compose --project-directory deploy up -d --
 By default the dashboard listens on the Pi's `127.0.0.1:8080` only. Pick one way in:
 
 - **SSH tunnel** (nothing to change): `ssh -L 8080:localhost:8080 pi@raspberrypi.local`, then browse to
-  `http://localhost:8080` and paste the read key.
+  `http://localhost:8080` and paste the owner key (or one app's read key).
 - **Tailscale** (phone, laptop and other servers): install Tailscale on the Pi and on the other device, then bind Pulse to
   the Pi's Tailscale address:
 
@@ -204,9 +210,9 @@ Requests rejected before reaching a route (such as a failed sign-in check on a w
 
 ## Send data from a web app, Electron, iOS, Android or desktop
 
-Create one app per platform in the dashboard (**Settings → Apps → Create New App**, or on the command line
-`create-key <project> write web|ios|android|desktop <name>`). Each app gets its own key, shown once, and the server takes the
-platform from the key. A client app needs only two things: Pulse's URL and that app's key. Keys for apps are not secret
+An app is one product (Broco, Nemoo). Choose it in the sidebar, then add one platform per OS under **Settings → Platforms**
+(or on the command line `create-key <project> write web|ios|android|desktop <name>`). Each platform gets its own key, shown once,
+and the server takes the platform from the key. A client app needs only two things: Pulse's URL and that platform's key. Keys for apps are not secret
 (they ship inside the app); the read key and backend (`sk_`) keys are.
 
 Web (copy [sdks/web/src/pulse.ts](sdks/web/src/pulse.ts); no dependencies):
@@ -231,7 +237,7 @@ Pulse.reset()                                                               // o
 
 ### Desktop
 
-Create an app with platform **Desktop**, then use the library that matches the app:
+Add a **Desktop** platform to your app, then use the library that matches the app:
 
 - **Electron, Tauri or any web-view app:** use the web library above in the renderer, with the Desktop key. It sends
   `app_version` and keeps its own queue, so nothing else is needed.
@@ -242,8 +248,8 @@ Create an app with platform **Desktop**, then use the library that matches the a
 
 ### Android
 
-The Android library is still to do (see Status), so there is nothing to add to Gradle yet. Create an app with platform
-**Android** now so the key is ready. Until the library exists, either port [sdks/ios](sdks/ios) following
+The Android library is still to do (see Status), so there is nothing to add to Gradle yet. Add an **Android** platform
+now so the key is ready. Until the library exists, either port [sdks/ios](sdks/ios) following
 [docs/SDK_CONTRACT.md](docs/SDK_CONTRACT.md), or send batches yourself. The setup will match the other platforms:
 
 ```kotlin

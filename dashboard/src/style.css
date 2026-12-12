@@ -279,3 +279,18 @@ dialog.details .row.footer .error { margin-right: auto; }
 .key-card p { margin: 0; color: var(--muted); }
 .key-row { display: flex; align-items: center; gap: 8px; max-width: 100%; }
 .key-row code { padding: 8px 12px; background: var(--page); border: 1px solid var(--border); border-radius: 10px; overflow-wrap: anywhere; }
+
+.app-form { display: grid; gap: 16px; }
+.app-form h2 { margin: 0; }
+.app-form .fields { display: grid; grid-template-columns: minmax(220px, 1fr) 220px; gap: 16px; max-width: 640px; }
+.app-form label { flex-direction: column; align-items: stretch; gap: 6px; font-size: 13px; font-weight: 500; }
+.app-form input, .app-form select { width: 100%; height: 38px; box-sizing: border-box; }
+.app-form .hint { margin: 0; color: var(--muted); font-size: 13px; max-width: 640px; }
+.app-form .actions { display: flex; gap: 8px; }
+.app-form .actions button { height: 36px; }
+@media (max-width: 560px) { .app-form .fields { grid-template-columns: 1fr; } }
+
+.app-switch { padding: 0 6px 14px; }
+.app-switch label { flex-direction: column; align-items: stretch; gap: 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+.app-switch select { width: 100%; height: 36px; font-size: 14px; font-weight: 600; text-transform: none; letter-spacing: 0; }
+.app-form.login { max-width: 560px; margin: 12vh auto 0; }

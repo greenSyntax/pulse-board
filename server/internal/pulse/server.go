@@ -31,6 +31,8 @@ func authFail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, errUnauthorized):
 		fail(w, http.StatusUnauthorized, "unauthorized")
+	case errors.Is(err, errNoApp):
+		fail(w, http.StatusBadRequest, "choose an app")
 	case errors.Is(err, errRateLimited):
 		w.Header().Set("Retry-After", "5")
 		fail(w, http.StatusTooManyRequests, "rate_limited")
@@ -89,6 +91,7 @@ func Handler(db *pgxpool.Pool) http.Handler {
 	productRoutes(mux, db, keys)
 	funnelRoutes(mux, db, keys)
 	appRoutes(mux, db, keys)
+	projectRoutes(mux, db, keys)
 
 	query := func(path string, fn func(r *http.Request, key Key, w window) (any, error)) {
 		mux.HandleFunc("GET /v1/ops/"+path, func(rw http.ResponseWriter, r *http.Request) {

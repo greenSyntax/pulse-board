@@ -2,6 +2,8 @@ package pulse
 
 import (
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -163,5 +165,25 @@ func TestFunnelValidateAndSQL(t *testing.T) {
 	same := funnelDef{Steps: []funnelStep{{Event: "tap"}, {Event: "tap"}}}
 	if s, _ := funnelSQL(same); !strings.Contains(s, "e.ts > p.t1") {
 		t.Fatal("repeating a step must need a later event")
+	}
+}
+
+func TestOwnerKey(t *testing.T) {
+	t.Setenv("PULSE_OWNER_KEY", "owner-key-that-is-long-enough-123")
+	k := newKeyring(nil)
+	req := func(token string) *http.Request {
+		r := httptest.NewRequest("GET", "/v1/projects", nil)
+		r.Header.Set("Authorization", "Bearer "+token)
+		return r
+	}
+	if !k.checkOwner(req("owner-key-that-is-long-enough-123")) {
+		t.Error("the owner key was refused")
+	}
+	if k.checkOwner(req("rk_something")) || k.checkOwner(httptest.NewRequest("GET", "/", nil)) {
+		t.Error("a non-owner key was accepted")
+	}
+	t.Setenv("PULSE_OWNER_KEY", "short")
+	if newKeyring(nil).hasOwner {
+		t.Error("a short owner key must be ignored")
 	}
 }
