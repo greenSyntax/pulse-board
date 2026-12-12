@@ -173,7 +173,7 @@ export function Product({ view, apiKey, signOut }: { view: View; apiKey: string;
       {/* Never draw one tab's data in another while the new data loads. */}
       {!data || data.view !== view
         ? !error && <Loader label={`Loading ${view.toLowerCase()}…`} fullscreen />
-        : <div className={loading ? "busy" : undefined} aria-busy={loading}>
+        : <div className={loading ? "view-wrap busy" : "view-wrap"} aria-busy={loading}>
             {loading && <p className="note-line"><Loader label="Updating…" inline /></p>}
             <Views data={data} />
           </div>}

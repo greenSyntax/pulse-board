@@ -326,3 +326,6 @@ dialog.details .row.footer .error { margin-right: auto; }
 .verb-delete { color: var(--critical); }
 .card h2 .count { color: var(--muted); font-size: 13px; font-weight: 500; }
 button.sort { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+
+/* Wrappers must keep the page's 20px rhythm between cards (main is a grid, a plain div is not). */
+.view-wrap { display: grid; gap: 20px; align-content: start; min-width: 0; }
