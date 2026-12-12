@@ -1,5 +1,6 @@
 import { ArrowDown, BarChart3, Filter, Flag, Hourglass, LogIn, Pencil, Percent, Plus, Trash2, X } from "lucide-react";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Unauthorized } from "./api";
 import { Chart } from "./Chart";
 import { num, percent, Table, Tile } from "./ui";
@@ -363,6 +364,9 @@ export function Funnels({ apiKey, signOut }: { apiKey: string; signOut: () => vo
   const [selected, setSelected] = useState<number>();
   const [editing, setEditing] = useState<Def>();
   const [error, setError] = useState("");
+  // The Create button sits beside the page title, which main.tsx renders.
+  const [actions, setActions] = useState<HTMLElement | null>(null);
+  useEffect(() => setActions(document.getElementById("page-actions")), []);
 
   const call = useCallback<Call>(
     async (path, init = {}) => {
@@ -398,11 +402,12 @@ export function Funnels({ apiKey, signOut }: { apiKey: string; signOut: () => vo
   const current = saved?.find((f) => f.id === selected);
   return (
     <>
-      <div className="funnel-head">
+      {actions && createPortal(
         <button className="primary" onClick={() => setEditing({ name: "", window_hours: 24, steps: [{ event: "" }, { event: "" }] })}>
           <Plus size={16} aria-hidden="true" /> Create Funnel
-        </button>
-      </div>
+        </button>,
+        actions,
+      )}
       {error && <p className="error">{error}</p>}
       {saved && saved.length === 0 && (
         <section className="card empty-state">

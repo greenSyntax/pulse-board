@@ -60,6 +60,9 @@ label { color: var(--muted); display: flex; gap: 8px; align-items: center; }
 .live { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
 .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 20%, transparent); }
 main { width: 100%; max-width: 1760px; margin: 0 auto; padding: 28px 32px 48px; display: grid; gap: 20px; align-content: start; }
+.page-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.page-actions { display: flex; gap: 8px; }
+.page-actions button { display: inline-flex; align-items: center; gap: 6px; }
 .page-head h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
 .page-head p { margin: 6px 0 0; color: var(--muted); font-size: 15px; }
 @media (max-width: 760px) {
@@ -186,15 +189,14 @@ button.icon { display: inline-grid; place-items: center; flex: none; width: 24px
 button.icon:hover:not(:disabled) { background: var(--hover); color: var(--text); }
 
 /* Funnels: list + detail, create screen, funnel shape */
-.funnel-head { display: flex; justify-content: flex-end; margin-bottom: 16px; }
-.funnel-head button, .empty-state button.primary { display: inline-flex; align-items: center; gap: 6px; }
-.funnel-split { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.empty-state button.primary { display: inline-flex; align-items: center; gap: 6px; }
+.funnel-split { display: grid; grid-template-columns: minmax(240px, 4fr) minmax(0, 6fr); gap: 20px; align-items: start; }
 .list-col { position: sticky; top: 80px; max-height: calc(100vh - 100px); overflow: auto; }
 .funnel-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .funnel-list button { width: 100%; text-align: left; display: grid; gap: 4px; padding: 12px 14px; border-radius: 12px; cursor: pointer; }
 .funnel-list button:hover { background: var(--hover); }
 .funnel-list button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
-.funnel-list span { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.funnel-list span { color: var(--muted); font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
 .detail-col, .editor { display: grid; gap: 16px; min-width: 0; }
 .detail-col .actions, .editor .actions { display: flex; gap: 6px; }
 .detail-col h2 button { display: inline-flex; align-items: center; gap: 6px; }

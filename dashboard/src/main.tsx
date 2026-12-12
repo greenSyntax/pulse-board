@@ -78,8 +78,12 @@ function Shell({ apiKey, signOut }: { apiKey: string; signOut: () => void }) {
         </header>
         <main>
           <header className="page-head">
-            <h1>{page.name}</h1>
-            <p>{page.about}</p>
+            <div>
+              <h1>{page.name}</h1>
+              <p>{page.about}</p>
+            </div>
+            {/* Pages may put their main action here, beside the title (see funnels.tsx). */}
+            <div id="page-actions" className="page-actions" />
           </header>
           {page.name === "Ops" ? <Ops apiKey={apiKey} signOut={signOut} />
             : page.name === "Funnels" ? <Funnels apiKey={apiKey} signOut={signOut} />
