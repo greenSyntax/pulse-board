@@ -140,8 +140,8 @@ export function CreateApp({ apiKey, signOut, first, onDone, onCancel }:
   );
 }
 
-function AppCard({ project, active, call, reload, select, issue }:
-  { project: Project; active: boolean; call: Call; reload: () => Promise<void>; select?: (id: number) => void; issue: (title: string, keys: Issued[]) => void }) {
+function AppCard({ project, owner, active, call, reload, select, issue }:
+  { project: Project; owner: boolean; active: boolean; call: Call; reload: () => Promise<void>; select?: (id: number) => void; issue: (title: string, keys: Issued[]) => void }) {
   const [error, setError] = useState("");
   const have = project.sources.map((s) => s.platform);
   const missing = PLATFORMS.filter(([v]) => !have.includes(v));
@@ -150,7 +150,7 @@ function AppCard({ project, active, call, reload, select, issue }:
   const [title, setTitle] = useState(project.name);
   const [about, setAbout] = useState(project.description);
   const save = () => run(async () => {
-    await call(`projects/${project.id}`, { method: "PATCH", body: JSON.stringify({ name: title, description: about }) });
+    await call(owner ? `projects/${project.id}` : "project", { method: "PATCH", body: JSON.stringify({ name: title, description: about }) });
     setEditing(false);
   });
 
@@ -192,7 +192,7 @@ function AppCard({ project, active, call, reload, select, issue }:
             <span>{project.name} {active && <span className="pill">Active</span>}</span>
             <span className="row-actions">
               {select && !active && <button onClick={() => select(project.id)}>Open</button>}
-              {project.id > 0 && <button onClick={() => setEditing(true)}><Pencil size={14} /> Edit</button>}
+              <button onClick={() => setEditing(true)}><Pencil size={14} /> Edit</button>
             </span>
           </h2>
           {project.description && <p className="description">{project.description}</p>}
@@ -247,7 +247,10 @@ export function Apps({ apiKey, signOut, owner, activeId, projects, reload, selec
 
   const loadOwn = useCallback(async () => {
     if (owner) return;
-    try { setOwn([{ id: 0, name: "This app", description: "", timezone: "", platforms: 0, sources: (await call("apps")).data }]); }
+    try {
+      const [project, apps] = await Promise.all([call("project"), call("apps")]);
+      setOwn([{ ...project.data, platforms: apps.data.length, sources: apps.data }]);
+    }
     catch (e) { if (!(e instanceof Unauthorized)) setError((e as Error).message); }
   }, [owner, call]);
   useEffect(() => { loadOwn(); }, [loadOwn]);
@@ -283,7 +286,7 @@ export function Apps({ apiKey, signOut, owner, activeId, projects, reload, selec
         </section>
       )}
       {list && list.map((p) => (
-        <AppCard key={p.id} project={p} active={owner ? p.id === activeId : true} call={call} reload={refresh}
+        <AppCard key={p.id} project={p} owner={owner} active={owner ? p.id === activeId : true} call={call} reload={refresh}
           select={owner ? select : undefined} issue={(title, keys) => setIssued({ title, keys })} />
       ))}
     </>
