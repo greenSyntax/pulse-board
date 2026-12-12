@@ -273,3 +273,9 @@ dialog.details .row.footer .error { margin-right: auto; }
 /* Covers the whole window; the sidebar stays visible behind the dim layer. */
 .loader.fullscreen { position: fixed; inset: 0; z-index: 50; padding: 0; flex-direction: column; gap: 14px; background: color-mix(in srgb, var(--page) 78%, transparent); backdrop-filter: blur(2px); color: var(--text); font-weight: 500; }
 .loader.fullscreen .spinner { width: 34px; height: 34px; border-width: 3px; }
+
+.key-card { border-color: var(--accent); margin-bottom: 16px; display: grid; gap: 12px; justify-items: start; }
+.key-card h2 { margin: 0; }
+.key-card p { margin: 0; color: var(--muted); }
+.key-row { display: flex; align-items: center; gap: 8px; max-width: 100%; }
+.key-row code { padding: 8px 12px; background: var(--page); border: 1px solid var(--border); border-radius: 10px; overflow-wrap: anywhere; }

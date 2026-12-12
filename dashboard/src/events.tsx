@@ -1,7 +1,7 @@
 import { Check, ChevronDown, ChevronUp, Copy, MousePointerClick, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Unauthorized } from "./api";
-import { Loader, num } from "./ui";
+import { CopyIcon, Loader, num } from "./ui";
 
 interface Row {
   ts: string;
@@ -41,17 +41,6 @@ function useDebounced<T>(value: T, ms: number): T {
     return () => window.clearTimeout(t);
   }, [value, ms]);
   return v;
-}
-
-// An icon-only button that copies a value and shows a tick for a moment.
-function CopyIcon({ value, label }: { value: string; label: string }) {
-  const [done, setDone] = useState(false);
-  return (
-    <button className="icon" title={done ? "Copied" : label} aria-label={label}
-      onClick={() => navigator.clipboard?.writeText(value).then(() => { setDone(true); window.setTimeout(() => setDone(false), 1500); }, () => {})}>
-      {done ? <Check size={14} /> : <Copy size={14} />}
-    </button>
-  );
 }
 
 const summary = (p: Row["properties"]) => {

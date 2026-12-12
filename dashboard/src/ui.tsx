@@ -1,4 +1,5 @@
-import type { LucideIcon } from "lucide-react";
+import { Check, Copy, type LucideIcon } from "lucide-react";
+import { useState } from "react";
 
 /** A small spinner with a label, for any wait longer than a blink. */
 export function Loader({ label = "Loading…", inline = false, fullscreen = false }: { label?: string; inline?: boolean; fullscreen?: boolean }) {
@@ -52,5 +53,16 @@ export function Table({ title, head, rows, empty }: { title: string; head: React
         </div>
       )}
     </section>
+  );
+}
+
+// An icon-only button that copies a value and shows a tick for a moment.
+export function CopyIcon({ value, label }: { value: string; label: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button className="icon" title={done ? "Copied" : label} aria-label={label}
+      onClick={() => navigator.clipboard?.writeText(value).then(() => { setDone(true); window.setTimeout(() => setDone(false), 1500); }, () => {})}>
+      {done ? <Check size={14} /> : <Copy size={14} />}
+    </button>
   );
 }

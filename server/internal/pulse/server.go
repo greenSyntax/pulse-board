@@ -88,6 +88,7 @@ func Handler(db *pgxpool.Pool) http.Handler {
 
 	productRoutes(mux, db, keys)
 	funnelRoutes(mux, db, keys)
+	appRoutes(mux, db, keys)
 
 	query := func(path string, fn func(r *http.Request, key Key, w window) (any, error)) {
 		mux.HandleFunc("GET /v1/ops/"+path, func(rw http.ResponseWriter, r *http.Request) {
