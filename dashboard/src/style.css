@@ -342,3 +342,22 @@ tr.pick { cursor: pointer; }
 tr.pick:hover td, tr.pick[aria-selected="true"] td { background: var(--hover); }
 .endpoint-panel { position: sticky; top: 80px; max-height: calc(100vh - 100px); overflow: auto; display: grid; gap: 16px; align-content: start; }
 .endpoint-panel .route-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+/* Sign-in */
+.signin { min-height: 100vh; display: flex; flex-direction: column; padding: 32px 16px 20px;
+  background: radial-gradient(60% 50% at 50% 0%, var(--accent-soft), transparent 70%), var(--page); }
+.signin-card { width: min(420px, 100%); display: grid; gap: 12px; padding: 36px 32px 28px; text-align: center; justify-items: stretch; }
+.signin-mark { width: 52px; height: 52px; margin: 0 auto 6px; box-shadow: 0 0 0 8px var(--accent-soft); }
+.signin-card h1 { margin: 6px 0 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+.signin-sub { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+.signin-label { text-align: left; color: var(--text); font-size: 13px; font-weight: 500; display: block; margin-top: 4px; }
+.signin-card .field input { height: 42px; padding-right: 42px; }
+.signin-card .field .reveal { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; display: grid; place-items: center;
+  padding: 0; border: 0; background: none; color: var(--muted); }
+.signin-card .field .reveal svg { position: static; transform: none; }
+.signin-card button.primary { height: 42px; font-weight: 600; margin-top: 4px; }
+.signin-card button.primary:disabled { opacity: 0.5; cursor: default; }
+.signin-note { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.signin-body { flex: 1; display: grid; place-items: center; }
+.signin-foot { text-align: center; padding-top: 16px; color: var(--muted); font-size: 13px; letter-spacing: 0.02em; }
+.signin-foot strong { color: var(--text); font-weight: 600; }

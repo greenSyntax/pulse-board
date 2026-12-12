@@ -1,7 +1,7 @@
 import { Fragment, StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Activity, ChevronRight, Cpu, Database as DatabaseIcon, Filter, KeyRound, ListTree, LogOut, MousePointerClick, PanelLeftClose, PanelLeftOpen, Repeat, Route, Server, Smartphone, TrendingUp,
+  Activity, ChevronRight, Cpu, Database as DatabaseIcon, Eye, EyeOff, Filter, KeyRound, ListTree, LogOut, MousePointerClick, PanelLeftClose, PanelLeftOpen, Repeat, Route, Server, Smartphone, TrendingUp,
   type LucideIcon,
 } from "lucide-react";
 import "./scope";
@@ -153,6 +153,7 @@ function App() {
   // The key lives only for this browser tab.
   const [key, setKey] = useState(() => sessionStorage.getItem("pulse.key") ?? "");
   const [draft, setDraft] = useState("");
+  const [reveal, setReveal] = useState(false);
   // undefined while checking, null for a per-app read key, a list for the owner key.
   const [projects, setProjects] = useState<Project[] | null>();
   const [appId, setAppId] = useState(() => Number(localStorage.getItem("pulse.app")) || 0);
@@ -182,25 +183,34 @@ function App() {
     return <Shell apiKey={key} signOut={signOut} scope={{ projects, appId: current.id, select, reload: load }} />;
   }
   return (
-    <form className="card login" onSubmit={(e) => {
-      e.preventDefault();
-      const value = draft.trim();
-      if (!value) return;
-      sessionStorage.setItem("pulse.key", value);
-      setKey(value);
-      setDraft("");
-    }}>
-      <div className="brand">
-        <span className="brand-mark"><Activity size={18} strokeWidth={2.25} /></span>
-        <span>Pulse</span>
+    <div className="signin">
+      <div className="signin-body">
+      <form className="card signin-card" onSubmit={(e) => {
+        e.preventDefault();
+        const value = draft.trim();
+        if (!value) return;
+        sessionStorage.setItem("pulse.key", value);
+        setKey(value);
+        setDraft("");
+      }}>
+        <span className="brand-mark signin-mark"><Activity size={26} strokeWidth={2.25} /></span>
+        <h1>Welcome to Pulse</h1>
+        <p className="signin-sub">Product analytics and API health for your apps, running on your own server.</p>
+        <label className="signin-label" htmlFor="access-key">Access key</label>
+        <div className="field">
+          <KeyRound size={16} />
+          <input id="access-key" type={reveal ? "text" : "password"} placeholder="Owner key or read key (rk_…)" value={draft}
+            onChange={(e) => setDraft(e.target.value)} autoFocus autoComplete="off" spellCheck={false} />
+          <button type="button" className="reveal" onClick={() => setReveal(!reveal)} aria-label={reveal ? "Hide key" : "Show key"}>
+            {reveal ? <EyeOff size={16} /> : <Eye size={16} />}
+          </button>
+        </div>
+        <button type="submit" className="primary" disabled={!draft.trim()}>Open dashboard</button>
+        <p className="signin-note">The owner key opens every app. An app's read key opens just that app. Your key stays in this browser tab only.</p>
+      </form>
       </div>
-      <p className="note-line">Sign in with your owner key to see every app, or with one app's read key. It stays in this browser tab only.</p>
-      <label className="field">
-        <KeyRound size={16} />
-        <input type="password" placeholder="Owner key or read key (rk_…)" value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus />
-      </label>
-      <button type="submit" className="primary">Open dashboard</button>
-    </form>
+      <footer className="signin-foot">from <strong>GreenSyntax Lab</strong></footer>
+    </div>
   );
 }
 
