@@ -377,3 +377,27 @@ tr.pick:hover td, tr.pick[aria-selected="true"] td { background: var(--hover); }
 .stat strong { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
 .stat small { color: var(--muted); font-size: 12px; }
 .detail-panel dl.totals { grid-template-columns: minmax(120px, max-content) minmax(0, 1fr); }
+
+/* Alerts: list 40, details 60 */
+.alerts-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 20px; align-items: start; }
+.alert-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.alert-item { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; align-items: center; text-align: left; padding: 10px 12px; border-radius: 12px; }
+.alert-item strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alert-item small { grid-column: 2; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alert-item:hover { background: var(--hover); }
+.alert-item[aria-selected="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.alert-state { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; border: 1px solid var(--border); color: var(--muted); }
+.alert-state.firing { color: var(--critical); border-color: var(--critical); }
+.alert-state.ok { color: var(--good); border-color: var(--good); }
+.alert-panel .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.alert-panel h2 button { display: inline-flex; align-items: center; gap: 6px; }
+.alert-actions { margin-top: 16px; }
+.alert-panel .row.footer { margin-top: 16px; }
+.alert-panel dl { grid-template-columns: 96px minmax(0, 1fr); }
+.alert-panel .test-ok { color: var(--good); margin: 12px 0 0; }
+.alert-panel .confirm-line { margin: 0 0 12px; }
+.alert-panel .app-form-fields, .app-form .fields.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; max-width: 640px; }
+.alert-detail { min-width: 0; }
+.alert-detail .detail-panel { position: static; max-height: none; }
+.alert-panel.app-form { display: grid; gap: 14px; }
+@media (max-width: 900px) { .alerts-split { grid-template-columns: minmax(0, 1fr); } }

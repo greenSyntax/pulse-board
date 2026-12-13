@@ -46,6 +46,8 @@ type Alert struct {
 	Route       string  `json:"route"`  // optional, HTTP metrics
 	Target      string  `json:"target"` // probe or collector name
 	MinRequests int     `json:"min_requests"`
+	ID          int     `json:"-"` // set for rules made in the dashboard
+	Webhook     string  `json:"-"` // their own webhook; empty means the config's notify list
 }
 
 type Notify struct {
@@ -53,7 +55,8 @@ type Notify struct {
 	URL  string `json:"url"`
 }
 
-var alertMetrics = []string{"failure_rate", "p95_ms", "rpm", "probe_failures", "redis_hit_rate", "disk_used_pct"}
+var alertMetrics = []string{"failure_rate", "error_count", "client_error_rate", "p95_ms", "rpm", "probe_failures",
+	"redis_hit_rate", "disk_used_pct", "cpu_pct", "mem_used_pct", "cpu_temp_c"}
 
 func loadConfig(path string) (Config, error) {
 	var cfg Config

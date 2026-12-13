@@ -1,11 +1,12 @@
 import { Fragment, StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Activity, ChevronRight, Cpu, Database as DatabaseIcon, Eye, EyeOff, Filter, KeyRound, ListTree, LogOut, MousePointerClick, PanelLeftClose, PanelLeftOpen, Repeat, Route, Server, Smartphone, TrendingUp,
+  Activity, Bell, ChevronRight, Cpu, Database as DatabaseIcon, Eye, EyeOff, Filter, KeyRound, ListTree, LogOut, MousePointerClick, PanelLeftClose, PanelLeftOpen, Repeat, Route, Server, Smartphone, TrendingUp,
   type LucideIcon,
 } from "lucide-react";
 import "./scope";
 import { setActiveApp } from "./scope";
+import { Alerts } from "./alerts";
 import { Apps, CreateApp, type Project } from "./apps";
 import { Database } from "./database";
 import { Endpoints } from "./endpoints";
@@ -19,7 +20,7 @@ import { clearRefreshed, hhmm, useRefreshed } from "./refreshed";
 import "./fonts/fonts.css";
 import "./style.css";
 
-type Page = { name: "Growth" | "Engagement" | "Retention" | "Funnels" | "Events" | "API Health" | "API Endpoints" | "Database" | "Infra" | "Apps"; icon: LucideIcon; about: string; group: string; refresh: string };
+type Page = { name: "Growth" | "Engagement" | "Retention" | "Funnels" | "Events" | "API Health" | "API Endpoints" | "Database" | "Infra" | "Alerts" | "Apps"; icon: LucideIcon; about: string; group: string; refresh: string };
 
 const slug = (name: string) => name.toLowerCase().replace(/\s+/g, "-");
 
@@ -34,6 +35,7 @@ const PAGES: Page[] = [
   { name: "API Endpoints", icon: Route, about: "Every API route with its HTTP verb, traffic and response times", group: "Application", refresh: "Refreshes every minute" },
   { name: "Database", icon: DatabaseIcon, about: "MongoDB and Redis health, query timings, errors and slow queries", group: "Application", refresh: "Refreshes every minute" },
   { name: "Infra", icon: Cpu, about: "CPU health: usage, temperature, memory and storage of the server", group: "Application", refresh: "Refreshes every minute" },
+  { name: "Alerts", icon: Bell, about: "Get a webhook when errors, failures or a CPU spike happen", group: "Application", refresh: "Checked every minute" },
 ];
 
 type Scope = { projects: Project[]; appId: number; select: (id: number) => void; reload: () => Promise<void> };
@@ -138,6 +140,7 @@ function Shell({ apiKey, signOut, scope }: { apiKey: string; signOut: () => void
             ) : page.name === "API Health" ? <Ops apiKey={apiKey} signOut={signOut} />
               : page.name === "API Endpoints" ? <Endpoints apiKey={apiKey} signOut={signOut} />
               : page.name === "Database" ? <Database apiKey={apiKey} signOut={signOut} />
+              : page.name === "Alerts" ? <Alerts apiKey={apiKey} signOut={signOut} />
               : page.name === "Infra" ? <Infra apiKey={apiKey} signOut={signOut} />
               : page.name === "Funnels" ? <Funnels apiKey={apiKey} signOut={signOut} />
               : page.name === "Events" ? <Events apiKey={apiKey} signOut={signOut} />

@@ -42,9 +42,7 @@ func startWorkers(ctx context.Context, db *pgxpool.Pool, cfg Config) {
 		every(ctx, time.Duration(c.EverySeconds)*time.Second, collect)
 	}
 	startHostMetrics(ctx, db, cfg.DiskPath)
-	if len(cfg.Alerts) > 0 {
-		every(ctx, time.Minute, func(ctx context.Context) { evaluateAlerts(ctx, db, cfg, time.Now()) })
-	}
+	every(ctx, time.Minute, func(ctx context.Context) { evaluateAlerts(ctx, db, cfg, time.Now()) })
 }
 
 var probeClient = &http.Client{Timeout: 5 * time.Second}

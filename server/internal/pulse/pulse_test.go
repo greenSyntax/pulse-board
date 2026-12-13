@@ -208,3 +208,28 @@ func TestHostParsers(t *testing.T) {
 		t.Errorf("parseMeminfo = %v %v %v", total, avail, ok)
 	}
 }
+
+func TestAlertRuleValidation(t *testing.T) {
+	good := ruleIn{Name: "CPU", Metric: "cpu_pct", Op: ">", Threshold: 90, ForMinutes: 5, Webhook: "https://hooks.example.com/x"}
+	if err := good.validate(true); err != nil {
+		t.Fatalf("valid rule rejected: %v", err)
+	}
+	for name, mutate := range map[string]func(*ruleIn){
+		"no name":      func(r *ruleIn) { r.Name = " " },
+		"bad metric":   func(r *ruleIn) { r.Metric = "nope" },
+		"bad op":       func(r *ruleIn) { r.Op = "=" },
+		"zero window":  func(r *ruleIn) { r.ForMinutes = 0 },
+		"ftp webhook":  func(r *ruleIn) { r.Webhook = "ftp://x/y" },
+		"no webhook":   func(r *ruleIn) { r.Webhook = "" },
+		"probe target": func(r *ruleIn) { r.Metric = "probe_failures" },
+	} {
+		r := good
+		mutate(&r)
+		if err := r.validate(true); err == nil {
+			t.Errorf("%s: expected an error", name)
+		}
+	}
+	if got := maskWebhook("https://hooks.slack.com/services/T0/B0/secret"); got != "https://hooks.slack.com/…" {
+		t.Errorf("webhook not masked: %s", got)
+	}
+}
