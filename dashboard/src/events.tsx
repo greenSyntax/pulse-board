@@ -20,8 +20,8 @@ interface Page { rows: Row[]; has_more: boolean }
 const PAGE = 20;
 const NAMES: Record<string, string> = { ios: "iOS", android: "Android", web: "Web", desktop: "Desktop" };
 // "12 Dec 7:32PM"
-const time = (iso: string) => dateClock(iso);
-const longTime = (iso: string) => dateClock(iso, undefined, true, true);
+const time = (iso: string) => dateClock(iso, undefined, false, false, true);
+const longTime = (iso: string) => dateClock(iso, undefined, true, true, true);
 
 const EMPTY = { q: "", platform: "", version: "", user: "", prop: "", value: "", date: "" };
 type Filters = typeof EMPTY;
